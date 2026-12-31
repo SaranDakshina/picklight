@@ -1,0 +1,3 @@
+gl true isolated true
+relight ready in 6779 ms
+[true,true,true]

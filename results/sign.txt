@@ -1,0 +1,2 @@
+/tmp/Picklight.app: valid on disk
+/tmp/Picklight.app: satisfies its Designated Requirement
