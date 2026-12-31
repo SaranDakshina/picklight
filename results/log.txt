@@ -1,0 +1,12 @@
+cut1: 10601 ms
+depth1: 4096 ms
+cut2: 7483 ms
+depth2: 5539 ms
+cut3: 7461 ms
+depth3: 7825 ms
+pick: 6721 ms, then 514 ms
+erase: 2525 ms
+scenes: ok
+decks: ok
+whole: all carousels and scenes are whole
+ALL GOOD
