@@ -8,3 +8,5 @@ results
 /m*.png
 .DS_Store
 public/models
+/dev
+node_modules

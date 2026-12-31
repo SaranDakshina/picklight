@@ -6,7 +6,9 @@ A photo editor with private AI. Edit a whole set together or one photo at a time
 - **Mac app:** see [Releases](https://github.com/SaranDakshina/picklight/releases)
 
 ## What makes it different
-Every AI tool runs on the person's own device: background removal, tap-to-select, object eraser, portrait blur and relighting. There is no account, no upload and no cost per edit. Each model downloads once, the first time it is used.
+**Templates that use your edited photos.** 11 carousel templates run photos and lettering across the swipe, from seamless layouts to film strips, scrapbooks and before-and-after sets. 17 occasion frames cover birthdays, weddings, New Year, Christmas, Diwali, Eid, Pongal, Holi, Lunar New Year, Matariki and more. Words, fonts, colours and photos can all be changed, and slides save numbered in posting order.
+
+**Private AI.** Every AI tool runs on the person's own device: background removal, tap-to-select, object eraser, portrait blur and relighting. There is no account, no upload and no cost per edit. Each model downloads once, the first time it is used.
 
 ## Built with
 React for the interface, three.js (WebGL 2) for every edit, transformers.js and ONNX Runtime for AI, Electron for the Mac app.
@@ -21,6 +23,7 @@ npm run dist:mac   # Mac installers, in release/
 Pushing to `main` updates the website. Pushing a tag such as `v1.0.1` builds and releases the Mac app.
 
 ## Where things are
+- `src/templates` carousels, occasion frames and their illustrations
 - `src/engine` edits, shaders, LUTs and typed commands
 - `src/ai` the on-device models
 - `src/ui` and `src/App.jsx` the workspace

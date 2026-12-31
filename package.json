@@ -18,9 +18,11 @@
   },
   "devDependencies": {
     "@fontsource-variable/figtree": "^6.0.1",
+    "@fontsource-variable/fredoka": "^6.0.1",
     "@fontsource/bebas-neue": "^6.0.1",
     "@fontsource/caveat": "^6.0.2",
     "@fontsource/dm-serif-display": "^6.0.1",
+    "@fontsource/great-vibes": "^6.0.3",
     "@huggingface/transformers": "^4.4.0",
     "@vitejs/plugin-react": "^6.4.0",
     "electron": "^45.8.3",

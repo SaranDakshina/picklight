@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { S, view, useEditor, bump, cur, upd, kick, record, toast, rad, healStroke, eraseStroke, pickAt, moveFmt, srcSize, openPhoto, own, shown, pickPhotos, addFiles, setAll } from '../editor.js';
+import { S, view, useEditor, bump, cur, upd, kick, record, toast, rad, healStroke, eraseStroke, pickAt, moveFmt, srcSize, openPhoto, own, shown, pickPhotos, addFiles, setAll, deckOn } from '../editor.js';
+import { DeckStage } from './Deck.jsx';
 import { TOOLS, FORMATS } from '../engine/engine.js';
 import { clamp } from '../engine/gl.js';
 import { samples } from '../samples.js';
@@ -40,7 +41,7 @@ export function Stage() {
       if (T && g.tap && !cancel && !g.moved && ['smart', 'cut'].includes(TOOLS[T.d.t].ui)) pickAt(g.x, g.y, T.minus); g = null; overlay();
     };
     const down = e => {
-      if (S.all || !cur() || e.button > 0 || S.busy) return; st.setPointerCapture(e.pointerId); ptr.set(e.pointerId, e);
+      if (S.all || deckOn() || !cur() || e.button > 0 || S.busy) return; st.setPointerCapture(e.pointerId); ptr.set(e.pointerId, e);
       if (ptr.size === 2) { end(true); const [a, b] = [...ptr.values()]; g = { z: 1, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), cx: (a.clientX + b.clientX) / 2, cy: (a.clientY + b.clientY) / 2, v: { s: S.zoom, ...V }, f: cur().fmt }; return; } if (ptr.size > 2) return;
       const [x, y] = at(e); g = { x, y, e }; const T = S.tool, d = T?.d, inside = x >= 0 && y >= 0 && x <= 1 && y <= 1; if (S.picking) { if (inside) { const f = S.picking.fn; S.picking = null; f(colourAt(x, y)); bump(); } g = null; return; }
       if (e.altKey || S.space) { g.pan = { ...V }; return; }
@@ -62,23 +63,23 @@ export function Stage() {
       else if (ui === 'select' && g.i >= 0) upd({ s: d.s.map((p, i) => i === g.i ? { ...p, x: clamp(x, 0, 1), y: clamp(y, 0, 1) } : p) }); else if (g.o) upd({ x: clamp(g.o.x + dx, 0, 1), y: clamp(g.o.y + dy, 0, 1) }); else if (S.zoom > 1 && g.moved) pan();
     };
     const up = e => { if (!ptr.delete(e.pointerId)) return; if (g?.z) { if (ptr.size) return; const f = g.f; g = null; if (insta() && cur().fmt !== f) { record(); bump(); } } else end(e.type === 'pointercancel'); };
-    let wt; const wheel = e => { if (S.all || !cur()) return; e.preventDefault(); const q = Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018)); if (insta()) { moveFmt({ z: clamp(cur().fmt.z * q, 1, 5) }); clearTimeout(wt); wt = setTimeout(() => { record(); bump(); }, 400); } else if (S.zoom > 1 && !e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { V.x -= e.deltaX; place(); } else view.zoom(S.zoom * q, e.clientX, e.clientY); };
+    let wt; const wheel = e => { if (S.all || deckOn() || !cur()) return; e.preventDefault(); const q = Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018)); if (insta()) { moveFmt({ z: clamp(cur().fmt.z * q, 1, 5) }); clearTimeout(wt); wt = setTimeout(() => { record(); bump(); }, 400); } else if (S.zoom > 1 && !e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { V.x -= e.deltaX; place(); } else view.zoom(S.zoom * q, e.clientX, e.clientY); };
     const leave = () => { if (S.tool?.ring && !S.tool.path) { S.tool.ring = null; overlay(); } }, no = e => e.preventDefault(), space = e => { if (e.code === 'Space' && !e.target.matches('input,textarea,button')) { S.space = e.type === 'keydown'; e.preventDefault(); } };
     st.addEventListener('pointerdown', down); st.addEventListener('pointermove', move); st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up); st.addEventListener('pointerleave', leave); st.addEventListener('wheel', wheel, { passive: false }); st.addEventListener('contextmenu', no); addEventListener('keydown', space); addEventListener('keyup', space);
     const ro = new ResizeObserver(() => { place(); overlay(); }); ro.observe(st); kick(); return () => { ro.disconnect(); st.replaceWith(st.cloneNode(true)); };
   }, []);
   useEffect(() => { view.overlay?.(); }); const T = S.tool, ui = T && TOOLS[T.d.t].ui, tip = S.picking ? 'Click the photo to pick a colour' : S.cmp ? 'Original' : S.hint;
-  return <main className={'stage' + (S.picking || ui === 'swap' || ui === 'smart' || ui === 'cut' ? ' cross' : '')} ref={stage}>
-    <div ref={wrap} className="wrap" hidden={S.all || !S.ph.length}><canvas ref={cv} id="view" /><svg ref={ov} /></div>
-    {S.ph.length > 0 && !S.all && <canvas ref={hist} className="hist" width="200" height="64" aria-hidden="true" />}
-    {S.all && <Grid />}{!S.ph.length && S.ready && <Empty />}
-    {tip && !S.all && S.ph.length > 0 && <div className="tip">{tip}</div>}
+  const deck = deckOn(); return <main className={'stage' + (S.picking || ui === 'swap' || ui === 'smart' || ui === 'cut' ? ' cross' : '')} ref={stage}>
+    <div ref={wrap} className="wrap" hidden={S.all || deck || !S.ph.length}><canvas ref={cv} id="view" /><svg ref={ov} /></div>
+    {S.ph.length > 0 && !S.all && !deck && <canvas ref={hist} className="hist" width="200" height="64" aria-hidden="true" />}
+    {deck && <DeckStage />}{S.all && !deck && <Grid />}{!S.ph.length && S.ready && <Empty />}
+    {tip && !S.all && !deck && S.ph.length > 0 && <div className="tip">{tip}</div>}
   </main>;
 }
 const Holder = ({ p }) => <span className="hold" ref={e => { if (e && !e.contains(p.cv)) e.replaceChildren(p.cv); }} />;
 const Tile = ({ p, i, c }) => <button className={c} aria-current={c === 'th' && i === S.i} aria-label={`Edit photo ${i + 1}, ${p.name}, by itself`} title={p.name} onClick={() => openPhoto(i)}><Holder p={p} />{own(p) && <span className="badge" title="Has its own edits"><Ic n="pen" s={11} /></span>}</button>;
 const Grid = () => <div className={'grid' + (S.ph.length <= 4 ? ' few' : '')}>{S.ph.map((p, i) => <Tile key={p.id} p={p} i={i} c="tile" />)}</div>;
-export function Strip() { useEditor(); if (S.ph.length < 2 || S.all) return null; return <div className="strip">{S.ph.map((p, i) => <Tile key={p.id} p={p} i={i} c="th" />)}<button className="th add" aria-label="Add photos" title="Add photos" onClick={pickPhotos}><Ic n="plus" /></button></div>; }
+export function Strip() { useEditor(); if (S.ph.length < 2 || S.all || deckOn()) return null; return <div className="strip">{S.ph.map((p, i) => <Tile key={p.id} p={p} i={i} c="th" />)}<button className="th add" aria-label="Add photos" title="Add photos" onClick={pickPhotos}><Ic n="plus" /></button></div>; }
 function Empty() {
   if (!S.gl) return <div className="empty"><h1>Picklight can’t start here</h1><p>It needs WebGL 2. Update your browser, or turn on hardware acceleration.</p></div>;
   return <div className="empty"><button className="dropz" onClick={pickPhotos}><Ic n="image-plus" s={44} /><b>Drop photos here</b><span>or click to choose them</span></button><button className="btn" onClick={async () => addFiles(await samples())}>Try sample photos</button><p>Your photos stay on this device, AI edits included.</p></div>;

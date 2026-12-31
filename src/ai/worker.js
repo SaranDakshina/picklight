@@ -12,6 +12,9 @@ async function load(key, id, make) { if (!models[key]) models[key] = make(meter(
 const raw = p => new RawImage(new Uint8ClampedArray(p.data), p.w, p.h, 4).rgb();
 async function eitherDevice(make) { if (await hasGpu()) try { return await make('webgpu', 'fp16'); } catch (e) { console.warn('GPU path failed, using the processor', e); } return make('wasm', 'q8'); }
 
+// small gaps inside a selection are almost always mistakes, so close them
+function fillHoles(d, w, h) { const seen = new Uint8Array(d.length), q = new Int32Array(d.length), max = d.length * .012; for (let s = 0; s < d.length; s++) { if (d[s] || seen[s]) continue; let a = 0, b = 0, edge = false; q[b++] = s; seen[s] = 1; while (a < b) { const i = q[a++], x = i % w, y = (i / w) | 0; if (!x || !y || x === w - 1 || y === h - 1) edge = true; for (const j of [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < d.length && !d[j] && !seen[j]) { seen[j] = 1; q[b++] = j; } } if (!edge && b < max) for (let k = 0; k < b; k++) d[q[k]] = 255; } }
+
 const tasks = {
   async subject(p, id) {
     const seg = await load('subject', id, cb => eitherDevice((device, dtype) => pipeline('background-removal', 'onnx-community/ormbg-ONNX', { device, dtype, progress_callback: cb })));
@@ -28,7 +31,7 @@ const tasks = {
     const input_points = new Tensor('float32', p.points.flatMap(q => [q[0] * rw, q[1] * rh]), [1, 1, n, 2]), input_labels = new Tensor('int64', p.points.map(q => BigInt(q[2])), [1, 1, n]);
     const o = await model({ ...sam.emb, input_points, input_labels }), masks = await proc.post_process_masks(o.pred_masks, sam.inputs.original_sizes, sam.inputs.reshaped_input_sizes);
     const m = masks[0], [, k, h, w] = m.dims, s = o.iou_scores.data; let best = 0; for (let i = 1; i < k; i++) if (s[i] > s[best]) best = i;
-    const out = new Uint8Array(w * h); for (let i = 0; i < out.length; i++) out[i] = m.data[best * w * h + i] ? 255 : 0; return { data: out, w, h };
+    const out = new Uint8Array(w * h); for (let i = 0; i < out.length; i++) out[i] = m.data[best * w * h + i] ? 255 : 0; fillHoles(out, w, h); return { data: out, w, h };
   },
   async erase(p, id) {
     const s = await load('erase', id, async cb => {

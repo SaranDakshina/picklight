@@ -5,10 +5,11 @@ import { BANDS } from '../engine/tools-extra.js';
 import { clamp } from '../engine/gl.js';
 import { Ic, Chip, Slider } from './bits.jsx';
 import { ColorPicker } from './ColorPicker.jsx';
+import { Templates, Occ } from './Deck.jsx';
 
 export function Panel() {
   useEditor(); const T = S.tool, has = S.ph.length > 0;
-  return <section className={'panel' + (has ? '' : ' off')} aria-label="Controls" inert={!has || undefined} key={T ? T.d.t : S.tab}>{T ? <Tool T={T} /> : S.tab === 'looks' ? <Looks /> : S.tab === 'tools' ? <Tools /> : S.tab === 'ai' ? <Ai /> : <Insta />}</section>;
+  return <section className={'panel' + (has || S.tab === 'templates' ? '' : ' off')} aria-label="Controls" inert={(!has && S.tab !== 'templates') || undefined} key={T ? T.d.t : S.tab}>{T ? <Tool T={T} /> : S.tab === 'templates' ? <Templates /> : S.tab === 'looks' ? <Looks /> : S.tab === 'tools' ? <Tools /> : S.tab === 'ai' ? <Ai /> : <Insta />}</section>;
 }
 const Title = ({ children, sub }) => <h2>{children}{sub && <small>{sub}</small>}</h2>;
 
@@ -51,6 +52,7 @@ function Tool({ T }) {
   const t = TOOLS[T.d.t], d = T.d, ui = t.ui, set = (k, v) => upd({ [k]: v }), [w, h] = S.out || [1, 1];
   const [sw, setSw] = useState(0);
   if (ui === 'crop') return <div className="chips wrap2">{[['Free', 0], ['Original', w / h], ['1:1', 1], ['4:5', .8], ['3:4', .75], ['9:16', 9 / 16], ['1.91:1', 1.91], ['16:9', 16 / 9], ['3:2', 1.5], ['2:3', 2 / 3], ['4:3', 4 / 3]].map(([n, r]) => <Chip key={n} on={Math.abs(d.R - r) < 1e-4} data-r={r} onClick={() => cropRatio(r)}>{n}</Chip>)}</div>;
+  if (ui === 'occ') return <Occ d={d} />;
   if (ui === 'curves') return <><div className="chips">{['All', 'Red', 'Green', 'Blue'].map((n, i) => <Chip key={n} on={T.sel === i} onClick={() => { T.sel = i; bump(); }}>{n}</Chip>)}<Chip onClick={() => upd({ c: TOOLS.curves.init().c })}><Ic n="rotate-ccw" s={15} />Reset</Chip></div><Curve T={T} /><p className="note">Click the line to add a point. Double-click a point to remove it.</p></>;
   if (ui === 'mix8') { const i = T.sel, ch = (k, v) => upd({ [k]: d[k].map((x, j) => j === i ? v : x) }); return <><div className="bands">{BANDS.map(([n, c], j) => <button key={n} aria-label={n} title={n} aria-pressed={i === j} style={{ background: c }} onClick={() => { T.sel = j; bump(); }}>{(d.h[j] || d.s[j] || d.l[j]) ? <u /> : null}</button>)}</div><h3>{BANDS[i][0]}</h3><Slider id="h" label="Hue" v={d.h[i]} onInput={v => ch('h', v)} /><Slider id="s" label="Saturation" v={d.s[i]} onInput={v => ch('s', v)} /><Slider id="l" label="Brightness" v={d.l[i]} onInput={v => ch('l', v)} /></>; }
   if (ui === 'grade') return <><div className="zones">{['Shadows', 'Midtones', 'Highlights'].map((n, j) => <button key={n} aria-pressed={sw === j} onClick={() => setSw(j)}><i style={{ background: d['c' + j] }} />{n}</button>)}</div><ColorPicker key={sw} value={d['c' + sw]} label={['Shadows', 'Midtones', 'Highlights'][sw]} onChange={v => upd({ ['c' + sw]: v, ...(d['a' + sw] ? {} : { ['a' + sw]: 30 }) })} /><Sliders ps={t.p} v={d} set={set} /></>;

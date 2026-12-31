@@ -5,8 +5,13 @@ import { LOOKS, TOOLS, FORMATS, F0, FONTS, assets, newOp, getLut, parseCube, fin
 import { step, stepFmt, dup, shared } from './engine/tools-extra.js';
 import { ask, pixels, mapCanvas } from './ai/ai.js';
 import { parse } from './engine/commands.js';
+import { newDeck, layout, paint, SW } from './templates/deck.js';
+import { carousel } from './templates/carousels.js';
+import { FACES } from './templates/draw.js';
+import { occasionOp } from './engine/tools-extra.js';
+import { scene } from './samples.js';
 
-export const S = { ph: [], i: 0, all: false, tab: 'looks', tool: null, cat: 'All', hist: [], hi: -1, cmp: false, busy: null, toast: null, sheet: null, saved: [], hint: '', picking: null, ready: false, gl: !!renderer, zoom: 1 };
+export const S = { ph: [], i: 0, all: false, tab: 'templates', deck: null, pick: null, swipe: false, kind: 'car', tool: null, cat: 'All', hist: [], hi: -1, cmp: false, busy: null, toast: null, sheet: null, saved: [], hint: '', picking: null, ready: false, gl: !!renderer, zoom: 1 };
 let ver = 0; const subs = new Set(); export const bump = () => { ver++; subs.forEach(f => f()); };
 export const useEditor = () => { useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => ver); return S; };
 export const uid = () => crypto.randomUUID();
@@ -17,11 +22,11 @@ let tT; export function toast(m, act, fn) { S.toast = { m, act, fn }; clearTimeo
 let db; const idb = f => new Promise((ok, no) => { if (!db) return no(); const t = db.transaction('kv', 'readwrite'), q = f(t.objectStore('kv')); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); });
 const put = (k, v) => idb(s => s.put(v, k)).catch(() => {});
 const openDb = () => new Promise(ok => { try { const r = indexedDB.open('picklight-pro', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { db = r.result; ok(); }; r.onerror = r.onblocked = () => ok(); } catch { ok(); } });
-let sT; const persist = () => { clearTimeout(sT); sT = setTimeout(() => put('state', { i: S.i, all: S.all, ph: S.ph.map(({ id, name, ops, fmt }) => ({ id, name, ops, fmt })) }), 400); };
+let sT; const persist = () => { clearTimeout(sT); sT = setTimeout(() => put('state', { deck: S.deck, i: S.i, all: S.all, ph: S.ph.map(({ id, name, ops, fmt }) => ({ id, name, ops, fmt })) }), 400); };
 const keepAsset = (c, id = uid(), type = 'image/png') => { assets.set(id, c); c.toBlob(b => b && put('a' + id, b), type, .95); return id; };
 
-export function record() { S.hist.length = S.hi + 1; S.hist.push(S.ph.map(p => ({ p, ops: p.ops, fmt: p.fmt }))); if (S.hist.length > 80) S.hist.shift(); S.hi = S.hist.length - 1; persist(); }
-export function go(d) { const h = S.hist[S.hi + d]; if (!h || S.tool || S.busy) return; S.hi += d; const id = cur()?.id; S.ph = h.map(({ p, ops, fmt }) => Object.assign(p, { ops, fmt })); S.i = Math.max(0, S.ph.findIndex(p => p.id === id)); if (!many()) S.all = false; persist(); refresh(); }
+export function record() { S.hist.length = S.hi + 1; S.hist.push(Object.assign(S.ph.map(p => ({ p, ops: p.ops, fmt: p.fmt })), { deck: S.deck })); if (S.hist.length > 80) S.hist.shift(); S.hi = S.hist.length - 1; persist(); }
+export function go(d) { const h = S.hist[S.hi + d]; if (!h || S.tool || S.busy) return; S.hi += d; const id = cur()?.id; S.ph = h.map(({ p, ops, fmt }) => Object.assign(p, { ops, fmt })); S.deck = h.deck; if (!S.deck) S.pick = null; S.i = Math.max(0, S.ph.findIndex(p => p.id === id)); if (!many()) S.all = false; persist(); refresh(); }
 
 // ── photos in
 export async function decode(blob, max) {
@@ -76,7 +81,7 @@ function frame() {
   for (const p of dirty) { dirty.delete(p); if (S.ph.includes(p)) drawThumb(p); if (performance.now() - t0 > 24) break; }
   if (lookJob && !lookJob(t0)) lookJob = null; if (dirty.size || lookJob) raf ||= requestAnimationFrame(frame);
 }
-export function refresh() { if (!S.tool) S.ph.forEach(p => dirty.add(p)); S.hint = S.tool && !S.all && ['center', 'text', 'smart', 'cut', 'erase', 'heal', 'brush', 'select', 'swap', 'crop'].includes(TOOLS[S.tool.d.t].ui) ? S.tool.d.t === 'cut' ? 'Wrong part? Click the thing to keep' : TOOLS[S.tool.d.t].d : ''; bump(); kick(); }
+export function refresh() { if (deckOn()) view.deck?.(); if (!S.tool) S.ph.forEach(p => dirty.add(p)); S.hint = S.tool && !S.all && ['center', 'text', 'smart', 'cut', 'erase', 'heal', 'brush', 'select', 'swap', 'crop'].includes(TOOLS[S.tool.d.t].ui) ? S.tool.d.t === 'cut' ? 'Wrong part? Click the thing to keep' : TOOLS[S.tool.d.t].d : ''; bump(); kick(); }
 
 // look previews are the person's own photo, not stock swatches
 let lookTex = null; export function drawLooks(els) {
@@ -155,7 +160,7 @@ export async function eraseStroke(path) {
 export async function typed(text) {
   const acts = parse(text); if (!acts.length) { toast('Try words like "warmer", "blur background" or "square"'); return false; } const said = [];
   for (const a of acts) {
-    if (a.ai) { if (!await openAi(a.ai, a.set, true)) continue; } else if (a.auto) autoFix(true); else if (a.look) targets().forEach(p => putLook(p, { t: 'look', id: a.look, a: 100, k: uid(), g: S.all ? 1 : 0 })); else if (a.fmt) targets().forEach(p => p.fmt = { ...p.fmt, id: a.fmt, x: 0, y: 0, z: 1 });
+    if (a.ai) { if (!await openAi(a.ai, a.set, true)) continue; } else if (a.auto) autoFix(true); else if (a.look) targets().forEach(p => putLook(p, { t: 'look', id: a.look, a: 100, k: uid(), g: S.all ? 1 : 0 })); else if (a.occ) targets().forEach(p => p.ops = [...p.ops.filter(o => o.t !== 'occ'), { t: 'occ', ...occasionOp(a.occ), k: 'occ' + acts.indexOf(a) + (S.all ? 'g' : p.id), g: S.all ? 1 : 0 }]); else if (a.deck) { if (!said.length && acts.length === 1) { startDeck(a.deck); return true; } S.deck = newDeck(a.deck); S.tab = 'templates'; } else if (a.fmt) targets().forEach(p => p.fmt = { ...p.fmt, id: a.fmt, x: 0, y: 0, z: 1 });
     else { const k = uid(), g = S.all ? 1 : 0; targets().forEach(p => p.ops = [...p.ops, { ...newOp(a.tool || 'tune'), ...(a.tune || a.set), k, g }]); } said.push(a.say);
   }
   if (!said.length) return false; record(); refresh(); const m = said.join(', '); toast(m[0].toUpperCase() + m.slice(1), 'Undo', () => go(-1)); return true;
@@ -189,10 +194,49 @@ export const opName = o => o.t === 'look' ? `${LOOKS.find(l => l.id === o.id)?.n
 export function removeOps(ks) { targets().forEach(p => p.ops = p.ops.filter(o => !ks.includes(o.k))); record(); refresh(); }
 export function copyToAll() { const src = cur().ops.map(o => ({ ...o, k: uid(), g: 1 })), ok = o => !TOOLS[o.t].solo && !TOOLS[o.t].ai, keep = src.filter(ok), left = src.length - keep.length, c = cur(); S.ph.forEach(p => p.ops = p === c ? src.map(o => ok(o) ? o : { ...o, g: 0 }) : [...p.ops.filter(o => !ok(o)), ...keep]); record(); refresh(); toast(left ? 'Copied. Crops, touch-ups and AI edits stay on this photo.' : `Copied to all ${S.ph.length} photos`); }
 export function removePhoto() { S.ph = S.ph.filter(p => p !== cur()); S.i = Math.max(0, S.i - 1); if (!many()) S.all = false; record(); refresh(); toast('Photo taken out', 'Undo', () => go(-1)); }
-export function clearAll() { S.ph = []; S.i = 0; S.all = false; record(); refresh(); toast('Photos cleared', 'Undo', () => go(-1)); }
+export function clearAll() { S.ph = []; S.deck = S.pick = null; S.i = 0; S.all = false; record(); refresh(); toast('Photos cleared', 'Undo', () => go(-1)); }
 export const openPhoto = i => { if (S.tool || S.busy) return; S.i = i; S.all = false; S.zoom = 1; view.reset?.(); persist(); refresh(); };
 export const setAll = v => { S.all = v; S.zoom = 1; view.reset?.(); persist(); refresh(); };
 export const own = p => many() && p.ops.some(o => !o.g);
+
+// ── carousels: the whole set on one wide canvas
+export const deckOn = () => S.tab === 'templates' && !!S.deck && !S.tool && S.ph.length > 0;
+const mids = new Map(); let midBusy = false; const midQ = [];
+const inDeck = o => o.t !== 'occ' && o.t !== 'frame';
+async function edited(p, orig, max) { // the photo with its edits, but without its own Instagram crop or frame
+  const c = await decode(p.blob, max); if (orig) return c; const ops = p.ops.filter(inDeck); if (!ops.length) return c; const src = upload(c), r = compose({ ...p, fmt: F0, ops }, src); free(src);
+  if (!r.a) { const o = toCanvas(r.t); done(r); return o; } const d = readTex(r.t), a = readTex(r.a), o = makeCanvas(r.t.w, r.t.h); for (let i = 3; i < d.length; i += 4) d[i] = a[i - 3]; o.getContext('2d').putImageData(new ImageData(d, o.width, o.height), 0, 0); done(r); return o;
+}
+async function pump() { if (midBusy) return; midBusy = true; while (midQ.length) { const { p, orig, k } = midQ.shift(); if (!S.ph.includes(p)) continue; const ops = p.ops; try { mids.set(k, { ops, c: await edited(p, orig, 1300) }); if (mids.size > 44) mids.delete(mids.keys().next().value); view.deck?.(); } catch (e) { console.warn(e); } } midBusy = false; }
+export function deckPhoto(i, orig) { const p = S.ph[i], k = p.id + (orig ? 'o' : ''), m = mids.get(k); if (m && (orig || m.ops === p.ops)) return m.c; if (!midQ.some(q => q.k === k)) { midQ.push({ p, orig, k }); setTimeout(pump, 0); } return m?.c || p.small; }
+export const deckIds = () => S.ph.map(p => p.id);
+export function deckLayout(d = S.deck) { const w = d.ph[0]?.p, p = S.ph.find(q => q.id === w) || S.ph[0], [a, b] = p ? srcSize(p) : [3, 2]; return layout(d, S.ph.length || 6, a / b); }
+let demo; const demos = () => demo ||= [0, 1, 2].map(n => scene(480, 360, n));
+export function deckThumb(cv, id) { const has = S.ph.length > 0, d = newDeck(id), ids = has ? deckIds() : [0, 1, 2, 3, 4, 5], L = layout(d, Math.max(3, Math.min(ids.length, 6)), 2.4), n = Math.min(3, L.N), k = cv.width / (n * SW); cv.height = Math.round(L.H * k); const x = cv.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); paint(x, d, L, i => has ? S.ph[i % S.ph.length].small : demos()[i % 3], ids, 0, n * SW); x.fillStyle = '#ffffffb0'; for (let i = 1; i < n; i++) x.fillRect(i * SW - 4, 0, 8, L.H); }
+export const occPhoto = () => cur()?.small || demos()[0];
+export function startDeck(id) { if (!S.ph.length) { choose('image/*', true, async f => { await addFiles(f); if (S.ph.length) startDeck(id); }); return; } const old = S.deck; S.deck = { ...newDeck(id, old?.shape), ph: {} }; S.pick = null; S.tab = 'templates'; record(); refresh(); if (S.ph.length < 3 && id !== 'pano' && id !== 'ba') toast('Works best with three or more photos', 'Add photos', pickPhotos); }
+export function updDeck(o, live) { S.deck = { ...S.deck, ...o }; if (!live) record(); bump(); view.deck?.(); }
+export const deckText = (id, o, live) => 's' in o ? updDeck({ tx: { ...S.deck.tx, [id]: o.s } }, live) : updDeck({ ts: { ...S.deck.ts, [id]: { ...S.deck.ts[id], ...o } } }, live);
+export const deckSlot = (i, o, live) => updDeck({ ph: { ...S.deck.ph, [i]: { ...S.deck.ph[i], ...o } } }, live);
+export function closeDeck() { S.deck = S.pick = null; record(); refresh(); }
+export function deckColours() { // a palette taken from the photos themselves
+  const b = {}; for (const p of S.ph.slice(0, 8)) { const c = makeCanvas(40, 40), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(deckPhoto(S.ph.indexOf(p)), 0, 0, 40, 40); const d = x.getImageData(0, 0, 40, 40).data; for (let i = 0; i < d.length; i += 4) { const k = [d[i] >> 5, d[i + 1] >> 5, d[i + 2] >> 5].join(), q = b[k] ||= [0, 0, 0, 0]; q[0] += d[i]; q[1] += d[i + 1]; q[2] += d[i + 2]; q[3]++; } }
+  const L = Object.values(b).filter(q => q[3] > 8).map(q => { const c = q.slice(0, 3).map(v => v / q[3]), a = Math.max(...c), z = Math.min(...c); return { c, n: q[3], s: a ? (a - z) / a : 0, l: (c[0] * .3 + c[1] * .59 + c[2] * .11) / 255 }; }); if (!L.length) return; const hex = (c, k = 0) => '#' + c.map(v => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)).toString(16).padStart(2, '0')).join('');
+  const vivid = [...L].sort((p, q) => q.s * (1 - Math.abs(q.l - .5)) * Math.sqrt(q.n) - p.s * (1 - Math.abs(p.l - .5)) * Math.sqrt(p.n)), dark = [...L].sort((p, q) => p.l - q.l)[0], light = [...L].sort((p, q) => q.l - p.l)[0], lumi = h => [1, 3, 5].reduce((s, i, j) => s + parseInt(h.slice(i, i + 2), 16) * [.3, .59, .11][j], 0) / 255, B = carousel(S.deck.id).pal, far = vivid.find(v => Math.hypot(...v.c.map((x, i) => x - vivid[0].c[i])) > 90) || vivid[0];
+  const role = (o, i) => { const l = lumi(o); return i === 0 && l > .35 && l < .75 ? hex(vivid[0].c) : l > .75 ? hex(light.c, light.l > .8 ? .35 : .7) : l < .35 ? hex(dark.c, dark.l > .3 ? -.6 : -.15) : hex((i === 2 ? vivid[0] : far).c); }; updDeck({ pal: B.map(role) });
+}
+export function shufflePhotos() { const ids = deckIds(), L = deckLayout(), n = Math.max(...L.els.filter(e => e.k === 'ph').map(e => e.i)) + 1, ph = {}; let bag = []; for (let i = 0; i < n; i++) { if (!bag.length) bag = [...ids].sort(() => Math.random() - .5); ph[i] = { p: bag.pop() }; } updDeck({ ph }); }
+export async function saveDeck(type) {
+  if (S.busy) return; S.sheet = null; const d = S.deck, L = deckLayout(d), ids = deckIds(), big = new Map(), x0 = type === 'image/png' ? 'png' : 'jpg', files = [];
+  try {
+    const need = new Map(); paint(makeCanvas(8, 8).getContext('2d'), d, L, (i, o) => { need.set(i + (o ? 'o' : ''), [i, o]); return null; }, ids); let k = 0; for (const [key, [i, o]] of need) { S.busy = { m: `Preparing photo ${++k} of ${need.size}`, p: k / need.size * .5 }; bump(); big.set(key, await edited(S.ph[i], o, 1900)); }
+    for (let i = 0; i < L.N; i++) { S.busy = { m: `Saving slide ${i + 1} of ${L.N}`, p: .5 + i / L.N / 2 }; bump(); await new Promise(r => setTimeout(r, 10)); const c = makeCanvas(SW, L.H), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.translate(-i * SW, 0); paint(x, d, L, (a, o) => big.get(a + (o ? 'o' : '')), ids, i * SW, (i + 1) * SW); const b = await new Promise(ok => c.toBlob(ok, type, .95)); files.push([`carousel-${String(i + 1).padStart(2, '0')}.${x0}`, new Uint8Array(await b.arrayBuffer())]); }
+    flush(); if (window.desktop) { const r = await window.desktop.save(files); toast(r ? `Saved ${files.length} slides to ${r}` : 'Not saved'); } else { const a = document.createElement('a'); a.href = URL.createObjectURL(zip(files)); a.download = 'picklight-carousel.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); toast(`${files.length} slides saved, numbered in order`); }
+  } catch (e) { console.error(e); toast('That did not save. Try JPG, or fewer slides.'); } finally { S.busy = null; bump(); }
+}
+export function openOccasion(id) { // reopen the frame already on the photo, or start one
+  if (!S.ph.length) { choose('image/*', true, async f => { await addFiles(f); if (S.ph.length) openOccasion(id); }); return; } const has = (S.all ? S.ph[0] : cur()).ops.find(o => o.t === 'occ' && (!S.all || S.ph.every(p => p.ops.some(q => q.k === o.k)))); if (has) { openTool('occ', has); if (has.id !== id) upd(occasionOp(id)); } else openTool('occ', null, { set: occasionOp(id) });
+}
 
 // ── saving
 export async function render(p, type) {
@@ -224,10 +268,10 @@ export async function start() {
   try {
     for (const l of await idb(s => s.get('luts')) || []) LOOKS.unshift(l); S.saved = await idb(s => s.get('saved')) || []; const st = await idb(s => s.get('state')), used = new Set();
     for (const q of st?.ph || []) { const blob = await idb(s => s.get('b' + q.id)); if (!blob) continue; const ids = q.ops.flatMap(o => [o.img, o.mask, o.depth, ...(o.t === 'erase' ? o.s.map(s => s.img) : [])]).filter(Boolean); for (const id of ids) { used.add('a' + id); if (!assets.has(id)) { const b = await idb(s => s.get('a' + id)); if (b) { const im = await createImageBitmap(b, { premultiplyAlpha: 'none' }), c = makeCanvas(im.width, im.height); c.getContext('2d').drawImage(im, 0, 0); assets.set(id, c); } } } used.add('b' + q.id); try { S.ph.push(await makePhoto(blob, q.name, q)); } catch { } }
-    if (st) { S.i = clamp(st.i, 0, Math.max(0, S.ph.length - 1)); S.all = st.all && many(); } idb(s => { s.getAllKeys().onsuccess = e => e.target.result.forEach(k => { if (/^[ab]/.test(k) && !used.has(k)) s.delete(k); }); }).catch(() => {});
+    if (st) { S.i = clamp(st.i, 0, Math.max(0, S.ph.length - 1)); S.all = st.all && many(); if (S.ph.length && st.deck && carousel(st.deck.id)) S.deck = st.deck; } idb(s => { s.getAllKeys().onsuccess = e => e.target.result.forEach(k => { if (/^[ab]/.test(k) && !used.has(k)) s.delete(k); }); }).catch(() => {});
   } catch { }
-  S.hist = [S.ph.map(p => ({ p, ops: p.ops, fmt: p.fmt }))]; S.hi = 0; S.ready = true; refresh();
-  Promise.all(FONTS.map(f => document.fonts.load(`${f[1]} 20px "${f[2]}"`))).then(kick).catch(() => {});
+  S.hist = [Object.assign(S.ph.map(p => ({ p, ops: p.ops, fmt: p.fmt })), { deck: S.deck })]; S.hi = 0; S.ready = true; refresh();
+  Promise.all([...FONTS.map(f => [f[1], f[2]]), ...Object.values(FACES).map(f => [f[1], f[0]])].map(([w, f]) => document.fonts.load(`${w} 20px "${f}"`))).then(() => { S.fonts = 1; bump(); kick(); view.deck?.(); }).catch(() => {});
   window.desktop?.onOpen(fs => addFiles(fs.map(f => new File([f.data], f.name, { type: f.type })))); window.desktop?.onMenu(m => ({ open: pickPhotos, save: () => { if (S.ph.length && !S.tool) { S.sheet = 'save'; bump(); } }, undo: () => go(-1), redo: () => go(1) })[m]?.());
 }
-if (location.hash === '#test') window.__t = { S, render, LOOKS, TOOLS, FORMATS, assets, parse, go };
+if (location.hash === '#test') window.__t = { deckLayout, startDeck, S, render, LOOKS, TOOLS, FORMATS, assets, parse, go };

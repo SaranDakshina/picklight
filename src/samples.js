@@ -1,6 +1,6 @@
 // Three drawn scenes, so people can try the editor before adding their own photos.
 import { makeCanvas } from './engine/gl.js';
-function scene(w, h, n) {
+export function scene(w, h, n) {
   const c = makeCanvas(w, h), x = c.getContext('2d'); let s = n * 77 + 5; const R = () => (s = s * 16807 % 2147483647) / 2147483647, V = [
     { sky: ['#4d74a8', '#c9b7b4', '#f3c795'], sun: [.68, .47, '#fff3d6'], hill: ['#a99aa9', '#7f7f95', '#55647a', '#2f4350'], sea: ['#d9b89d', '#4a6a85'], hor: .56 },
     { sky: ['#5f9ccb', '#b5d5e2', '#eef0e4'], sun: [.25, .2, '#fffdf2'], hill: ['#a9bcc2', '#7f9f9c', '#5a8468', '#33593d'], sea: null, hor: .62 },
