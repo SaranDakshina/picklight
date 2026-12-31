@@ -6,7 +6,7 @@ A photo editor with private AI. Edit a whole set together or one photo at a time
 - **Mac app:** see [Releases](https://github.com/SaranDakshina/picklight/releases)
 
 ## What makes it different
-**Templates that use your edited photos.** 11 carousel templates run photos and lettering across the swipe, from seamless layouts to film strips, scrapbooks and before-and-after sets. 17 occasion frames cover birthdays, weddings, New Year, Christmas, Diwali, Eid, Pongal, Holi, Lunar New Year, Matariki and more. Words, fonts, colours and photos can all be changed, and slides save numbered in posting order.
+**Templates that use your edited photos.** 29 carousels run photos and lettering across the swipe: travel, sport, fun, motivation, food, music, love, pets, business and plain layouts. 56 occasion scenes put your photo inside an illustration: 23 festivals, 12 celebrations, 15 places from Tamil Nadu to New Zealand, plus sport, motivation and business. The on-device AI cuts people out so they can stand in front of the art. Words, fonts, lettering effects, colours and photos can all be changed, and slides save numbered in posting order. All the art is original and drawn in code.
 
 **Private AI.** Every AI tool runs on the person's own device: background removal, tap-to-select, object eraser, portrait blur and relighting. There is no account, no upload and no cost per edit. Each model downloads once, the first time it is used.
 
@@ -23,7 +23,7 @@ npm run dist:mac   # Mac installers, in release/
 Pushing to `main` updates the website. To release the Mac app, raise the version in `package.json`, then run the **Mac app** workflow from the Actions tab.
 
 ## Where things are
-- `src/templates` carousels, occasion frames and their illustrations
+- `src/templates` carousels, occasion scenes, places and their illustrations
 - `src/engine` edits, shaders, LUTs and typed commands
 - `src/ai` the on-device models
 - `src/ui` and `src/App.jsx` the workspace

@@ -2,9 +2,9 @@
 import { TOOLS, P, blurTex, baseTex, hexv, assets, fmtRun, newOp } from './engine.js';
 import { pass, upload, free, dispose, mips, clamp } from './gl.js';
 
-import { occ, OCCASIONS, occasionCanvas } from '../templates/occasions.js';
+import { OCCASIONS, occasionOp } from '../templates/occasions.js';
 
-const live = new Map(), occTex = new Map();
+const live = new Map();
 export function assetTex(id) { // masks and depth maps stay on the graphics card while in use
   const c = id && assets.get(id); if (!c) return null; let t = live.get(id); if (t) { live.delete(id); live.set(id, t); return t; }
   t = upload(c, true); live.set(id, t); if (live.size > 24) { const [k, old] = live.entries().next().value; live.delete(k); dispose(old); } return t;
@@ -31,17 +31,15 @@ Object.assign(TOOLS, {
   dblur: { n: 'Portrait blur', i: 'focus', g: 'AI', ai: 'depth', raw: 1, ui: 'center', d: 'Tap what should stay sharp', init: () => ({ x: .5, y: .5, depth: '' }), p: [P('bl', 'Blur', 55, 0), P('rg', 'Sharp depth', 25, 0)], run(o, t) { const k = assetTex(o.depth); return k ? pass('dblur', mips(t), { k, f: sampleAsset(o.depth, o.x, o.y), bl: o.bl / 100, rg: o.rg / 100 }) : copy(t); } },
   light: { n: 'Relight', i: 'lightbulb', g: 'AI', ai: 'depth', raw: 1, ui: 'center', d: 'Drag the light around the scene', col: () => true, init: () => ({ x: .3, y: .25, col: '#ffd2a1', depth: '' }), p: [P('it', 'Light', 60, 0), P('am', 'Darken scene', 35, 0), P('hi', 'Distance', 35, 0), P('sp', 'Spread', 45, 0)], run(o, t) { const k = assetTex(o.depth); return k ? pass('light', t, { k, c: [o.x, o.y], co: hexv(o.col), it: o.it / 100, am: o.am / 100, hi: o.hi / 100, sp: o.sp / 100 }) : copy(t); } },
 });
-export const occasionOp = id => { const o = occ(id); return { id, s: o.s, c0: o.cols[0], c1: o.cols[1], c2: o.cols[2], f: '' }; };
-TOOLS.occ = { n: 'Occasion frame', i: 'party', hid: 1, post: 1, ui: 'occ', d: 'Change the words and colours', init: () => occasionOp(OCCASIONS[0].id), run(o, t) {
-  const r = occasionCanvas(o, t.w, t.h), { c, q, M } = r; let k = occTex.get(c); if (!k) { k = upload(c, true); occTex.set(c, k); if (occTex.size > 10) { const [a, b] = occTex.entries().next().value; occTex.delete(a); dispose(b); } }
-  const a = pass('frame', mips(t), { i: [q.x / M, q.y / M, (t.w - q.x - q.w) / M, (t.h - q.y - q.h) / M], co: hexv(o.c0), ra: 0, ty: 0 }), b = pass('over', a, { k, a: 1 }); free(a); return b; } };
+export { occasionOp };
+TOOLS.occ = { n: 'Occasion', i: 'party', hid: 1, post: 1, ui: 'occ', d: 'Drag the photo to place it', init: () => occasionOp(OCCASIONS[0].id), run: (o, t) => copy(t) }; // drawn as a whole scene in the editor's compose step
 TOOLS.look.i = 'palette';
 
 // Transparent areas travel beside the photo: every op that moves pixels also moves the matte.
 const run = (o, t) => TOOLS[o.t].run(o, t);
 const moveMatte = { crop: run, rotate: run, persp: run, expand: (o, t) => run({ ...o, m: 3 }, t), frame: (o, t) => run({ ...o, m: o.m === 2 || o.m === 3 || o.m === 4 ? o.m : 0, col: '#ffffff' }, t), text: (o, t) => run({ ...o, col: '#ffffff', solid: 1 }, t) };
 export function step(pair, o) {
-  if (!TOOLS[o.t]) return pair; if (o.t === 'occ' && pair.a) { const t = pass('cut', pair.t, { k: pair.a, b: pair.t, ks: [1, 1], m: 0, ed: 0, sf: 0, co: hexv(o.c0) }); free(pair.t); free(pair.a); pair = { t, a: null }; } const t = run(o, pair.t); let a = pair.a;
+  if (!TOOLS[o.t]) return pair; const t = run(o, pair.t); let a = pair.a;
   if (o.t === 'cut') { const k = o.m === 0 && assetTex(o.mask); free(a); a = k ? pass('cut', pair.t, { ...cutSet(o, k), b: pair.t, ks: [1, 1], al: 1 }) : null; }
   else if (a && moveMatte[o.t]) { const b = moveMatte[o.t](o, a); free(a); a = b; }
   free(pair.t); return { t, a };

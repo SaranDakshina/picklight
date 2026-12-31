@@ -126,7 +126,7 @@ export function findPatch(d, w, h, x, y, r, avoid) {
 }
 
 // ── text and brush masks are drawn on 2D canvases
-export const FONTS = [['Clean', '700', 'Figtree Variable', 1.12], ['Classic', '400', 'DM Serif Display', 1.05], ['Poster', '400', 'Bebas Neue', .95], ['Handmade', '700', 'Caveat', .95], ['Label', '700', 'Figtree Variable', 1.35, 'box'], ['Outline', '400', 'Bebas Neue', .95, 'line'], ['Script', '400', 'Great Vibes', 1.1], ['Round', '600', 'Fredoka Variable', 1.08]];
+export const FONTS = [['Clean', '700', 'Figtree Variable', 1.12], ['Classic', '400', 'DM Serif Display', 1.05], ['Poster', '400', 'Bebas Neue', .95], ['Handmade', '700', 'Caveat', .95], ['Label', '700', 'Figtree Variable', 1.35, 'box'], ['Outline', '400', 'Bebas Neue', .95, 'line'], ['Script', '400', 'Great Vibes', 1.1], ['Round', '600', 'Fredoka Variable', 1.08], ['Impact', '400', 'Anton', 1.15], ['Groovy', '400', 'Shrikhand', 1.1], ['Bubble', '400', 'Bagel Fat One', 1.05], ['Neon', '400', 'Monoton', 1.15], ['Marker', '400', 'Permanent Marker', 1.15], ['Typed', '400', 'Special Elite', 1.25]];
 function textCanvas(op, w, h) {
   const c = makeCanvas(w, h), x = c.getContext('2d'), f = FONTS[op.st], s = op.size * Math.min(w, h) * .3;
   x.translate(op.x * w, op.y * h); x.rotate(op.rot * Math.PI / 180); x.font = `${f[1]} ${s}px "${f[2]}", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';

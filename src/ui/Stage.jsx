@@ -51,7 +51,7 @@ export function Stage() {
       else if (['heal', 'brush', 'erase'].includes(ui)) { T.path = [[x, y]]; T.ring = [x, y]; if (ui === 'brush') { const er = d.m === 3; T.st = { m: er ? 0 : d.m, v: er ? 0 : d.v / 100, r: rad(), p: T.path }; upd({ s: [...d.s, T.st] }); } else overlay(); }
       else if (ui === 'select') { const i = d.s.findIndex(p => Math.hypot((p.x - x) * w, (p.y - y) * h) < px(26)); if (i >= 0) { T.sel = g.i = i; bump(); } else if (d.s.length >= 8) toast('Eight points is the limit'); else if (inside) { T.sel = g.i = d.s.length; upd({ s: [...d.s, { x, y, r: 35, br: 25, ct: 0, sa: 0, st: 0 }] }); } overlay(); }
       else if (ui === 'smart' || ui === 'cut') g.tap = inside; else if (ui === 'swap') { if (inside) upd({ from: g.pick = colourAt(x, y) }); }
-      else if (ui === 'center') { if (inside) { upd({ x, y }); g.o = { x, y }; } } else if (ui === 'text') g.o = { x: d.x, y: d.y };
+      else if (ui === 'occ') g.oc = { x: d.x || 0, y: d.y || 0 }; else if (ui === 'center') { if (inside) { upd({ x, y }); g.o = { x, y }; } } else if (ui === 'text') g.o = { x: d.x, y: d.y };
     };
     const move = e => {
       const T = S.tool, d = T?.d; if (T && !S.busy && ['heal', 'brush', 'erase'].includes(TOOLS[d.t].ui) && e.pointerType === 'mouse' && !ptr.size) { T.ring = at(e); overlay(); } if (!ptr.has(e.pointerId) || !g) return; ptr.set(e.pointerId, e);
@@ -60,7 +60,7 @@ export function Stage() {
       if (!T) { if (insta()) { const f = g.f; if (f.id !== 'orig' && g.moved) { const s = srcSize(), F = FORMATS.find(q => q[0] === f.id), A = F[2] / F[3], B = s[0] / s[1], k = (f.fit === 1) === (A > B) ? [A / B, 1] : [1, B / A]; moveFmt({ x: f.x - dx * k[0] / f.z, y: f.y - dy * k[1] / f.z }); } } else if (g.moved && !g.c) { clearTimeout(g.hold); if (S.zoom > 1) pan(); } return; }
       const ui = TOOLS[d.t].ui; if (ui === 'crop') { T.d = { ...d, ...cropDrag(g, x, y) }; overlay(); }
       else if (T.path) { const l = T.path[T.path.length - 1], [w, h] = S.box; if (Math.hypot((x - l[0]) * w, (y - l[1]) * h) > 2) T.path.push([x, y]); T.ring = [x, y]; ui === 'brush' ? kick() : overlay(); }
-      else if (ui === 'select' && g.i >= 0) upd({ s: d.s.map((p, i) => i === g.i ? { ...p, x: clamp(x, 0, 1), y: clamp(y, 0, 1) } : p) }); else if (g.o) upd({ x: clamp(g.o.x + dx, 0, 1), y: clamp(g.o.y + dy, 0, 1) }); else if (S.zoom > 1 && g.moved) pan();
+      else if (ui === 'select' && g.i >= 0) upd({ s: d.s.map((p, i) => i === g.i ? { ...p, x: clamp(x, 0, 1), y: clamp(y, 0, 1) } : p) }); else if (g.oc) upd({ x: clamp(g.oc.x - dx * 2.4, -1, 1), y: clamp(g.oc.y - dy * 2.4, -1, 1) }); else if (g.o) upd({ x: clamp(g.o.x + dx, 0, 1), y: clamp(g.o.y + dy, 0, 1) }); else if (S.zoom > 1 && g.moved) pan();
     };
     const up = e => { if (!ptr.delete(e.pointerId)) return; if (g?.z) { if (ptr.size) return; const f = g.f; g = null; if (insta() && cur().fmt !== f) { record(); bump(); } } else end(e.type === 'pointercancel'); };
     let wt; const wheel = e => { if (S.all || deckOn() || !cur()) return; e.preventDefault(); const q = Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018)); if (insta()) { moveFmt({ z: clamp(cur().fmt.z * q, 1, 5) }); clearTimeout(wt); wt = setTimeout(() => { record(); bump(); }, 400); } else if (S.zoom > 1 && !e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { V.x -= e.deltaX; place(); } else view.zoom(S.zoom * q, e.clientX, e.clientY); };
@@ -73,7 +73,7 @@ export function Stage() {
     <div ref={wrap} className="wrap" hidden={S.all || deck || !S.ph.length}><canvas ref={cv} id="view" /><svg ref={ov} /></div>
     {S.ph.length > 0 && !S.all && !deck && <canvas ref={hist} className="hist" width="200" height="64" aria-hidden="true" />}
     {deck && <DeckStage />}{S.all && !deck && <Grid />}{!S.ph.length && S.ready && <Empty />}
-    {tip && !S.all && !deck && S.ph.length > 0 && <div className="tip">{tip}</div>}
+    {S.note && !S.busy && <div className="tip note2" role="status">{S.note}</div>}{tip && !S.note && !S.all && !deck && S.ph.length > 0 && <div className="tip">{tip}</div>}
   </main>;
 }
 const Holder = ({ p }) => <span className="hold" ref={e => { if (e && !e.contains(p.cv)) e.replaceChildren(p.cv); }} />;

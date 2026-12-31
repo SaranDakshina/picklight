@@ -6,12 +6,13 @@ import { step, stepFmt, dup, shared } from './engine/tools-extra.js';
 import { ask, pixels, mapCanvas } from './ai/ai.js';
 import { parse } from './engine/commands.js';
 import { newDeck, layout, paint, SW } from './templates/deck.js';
-import { carousel } from './templates/carousels.js';
-import { FACES } from './templates/draw.js';
-import { occasionOp } from './engine/tools-extra.js';
+import { carousel, CAROUSELS } from './templates/carousels.js';
+import { FACES, font } from './templates/draw.js';
+import { occ, OCCASIONS, drawOccasion, occasionOp } from './templates/occasions.js';
+import { person } from './templates/people.js';
 import { scene } from './samples.js';
 
-export const S = { ph: [], i: 0, all: false, tab: 'templates', deck: null, pick: null, swipe: false, kind: 'car', tool: null, cat: 'All', hist: [], hi: -1, cmp: false, busy: null, toast: null, sheet: null, saved: [], hint: '', picking: null, ready: false, gl: !!renderer, zoom: 1 };
+export const S = { ph: [], i: 0, all: false, tab: 'templates', deck: null, pick: null, swipe: false, kind: 'car', carG: 'All', occG: 'Festivals', note: null, tool: null, cat: 'All', hist: [], hi: -1, cmp: false, busy: null, toast: null, sheet: null, saved: [], hint: '', picking: null, ready: false, gl: !!renderer, zoom: 1 };
 let ver = 0; const subs = new Set(); export const bump = () => { ver++; subs.forEach(f => f()); };
 export const useEditor = () => { useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => ver); return S; };
 export const uid = () => crypto.randomUUID();
@@ -59,7 +60,13 @@ function compose(p, src, { tool = false, max = 1e9, cache = false } = {}) {
   const { list, on } = tool && S.tool ? sub(p) : { list: p.ops }, d = on ? draftFor(p) : null, D = d && TOOLS[d.t], pre = list.filter(o => !isPost(o)); let r;
   if (cache) { if (!C || C.id !== p.id || !same(C.pre, pre)) { dropC(); C = { id: p.id, pre, r: runAll(pre, src) }; C.r.t.keep = true; if (C.r.a) C.r.a.keep = true; } r = C.r; } else r = runAll(pre, src);
   if (d && !D.post && d.t !== 'crop') r = step(r, d);
-  if (D?.raw) return r; r = stepFmt(r, p.fmt, max); for (const o of list) if (isPost(o)) r = step(r, o); if (d && D.post) r = step(r, d); return r;
+  if (D?.raw) return r; const O = d?.t === 'occ' ? d : list.findLast(o => o.t === 'occ' && occ(o.id)); r = O ? scenic(p, r, O, pre, max) : stepFmt(r, p.fmt, max); for (const o of list) if (isPost(o) && o.t !== 'occ') r = step(r, o); if (d && D.post && d.t !== 'occ') r = step(r, d); return r;
+}
+// an occasion is one drawn scene with the photo inside it, so it replaces the plain Instagram crop
+function scenic(p, r, o, pre, max) {
+  const F = FORMATS.find(f => f[0] === p.fmt.id), [W, H] = F?.[2] ? [F[2], F[3]] : [1080, 1350], k = Math.min(1, max / Math.max(W, H)); let im = toCanvas(r.t), cut = null;
+  if (r.a) { const d = pixels(im), a = readTex(r.a), y = im.getContext('2d'), q = new Uint8ClampedArray(d.data); for (let i = 3; i < q.length; i += 4) q[i] = a[i - 3]; y.putImageData(new ImageData(q, d.w, d.h), 0, 0); cut = im; const b = makeCanvas(im.width, im.height), z = b.getContext('2d'); z.fillStyle = '#ffffff'; z.fillRect(0, 0, b.width, b.height); z.drawImage(im, 0, 0); im = b; } else if (occ(o.id)?.cut && !o.nocut) cut = cutOut(im, subject(p, pre));
+  const c = drawOccasion(o, { im, cut }, Math.round(W * k), Math.round(H * k)), u = upload(c), t = pass('copy', u); free(u); done(r); return { t, a: null };
 }
 const done = r => { free(r.t); free(r.a); };
 const flat = (r, white) => { if (!r.a) return r.t; const q = pass('checker', r.t, { k: r.a, wh: white ? 1 : 0 }); done(r); r.t = q; r.a = null; return q; };
@@ -81,7 +88,7 @@ function frame() {
   for (const p of dirty) { dirty.delete(p); if (S.ph.includes(p)) drawThumb(p); if (performance.now() - t0 > 24) break; }
   if (lookJob && !lookJob(t0)) lookJob = null; if (dirty.size || lookJob) raf ||= requestAnimationFrame(frame);
 }
-export function refresh() { if (deckOn()) view.deck?.(); if (!S.tool) S.ph.forEach(p => dirty.add(p)); S.hint = S.tool && !S.all && ['center', 'text', 'smart', 'cut', 'erase', 'heal', 'brush', 'select', 'swap', 'crop'].includes(TOOLS[S.tool.d.t].ui) ? S.tool.d.t === 'cut' ? 'Wrong part? Click the thing to keep' : TOOLS[S.tool.d.t].d : ''; bump(); kick(); }
+export function refresh() { if (deckOn()) view.deck?.(); if (!S.tool) S.ph.forEach(p => dirty.add(p)); S.hint = S.tool && !S.all && ['center', 'text', 'smart', 'cut', 'occ', 'erase', 'heal', 'brush', 'select', 'swap', 'crop'].includes(TOOLS[S.tool.d.t].ui) ? S.tool.d.t === 'cut' ? 'Wrong part? Click the thing to keep' : TOOLS[S.tool.d.t].d : ''; bump(); kick(); }
 
 // look previews are the person's own photo, not stock swatches
 let lookTex = null; export function drawLooks(els) {
@@ -140,6 +147,18 @@ export async function openAi(id, set, quiet) { // makes the mask or depth map ea
   openTool(id, null, { set, per }); if (id === 'smart') flash(); return true;
 }
 let fT; function flash() { upd({ show: 1 }); clearTimeout(fT); fT = setTimeout(() => { if (S.tool?.d.show) upd({ show: 0 }); }, 900); }
+// ── subjects for pop-outs and stickers, found quietly in the background
+const seen = new WeakMap(), jobs = new Map();
+function soft(mask) { let q = seen.get(mask); if (q) return q; const d = pixels(mask), a = new Uint8ClampedArray(d.data), n = d.w * d.h; let sum = 0, sure = 0; for (let i = 0; i < n; i++) { const v = a[i * 4] / 255; sum += v; sure += v < .15 || v > .85; const t = Math.max(0, Math.min(1, (v - .35) / .4)); a[i * 4] = a[i * 4 + 1] = a[i * 4 + 2] = 255; a[i * 4 + 3] = t * t * (3 - 2 * t) * 255; } const c = makeCanvas(d.w, d.h); c.getContext('2d').putImageData(new ImageData(a, d.w, d.h), 0, 0); q = { c, ok: sum / n > .03 && sum / n < .85 && sure / n > .8 }; seen.set(mask, q); return q; }
+function cutOut(im, mask) { if (!mask) return null; const s = soft(mask); if (!s.ok) return null; const c = makeCanvas(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'destination-in'; x.drawImage(s.c, 0, 0, c.width, c.height); return c; }
+function subject(p, ops) { const id = maps.get(p.id + 'subject' + geoKey(ops)); if (id) return id === 'none' ? null : assets.get(id); find(p, ops); return null; }
+let warned = false; const again = () => { kick(); view.deck?.(); };
+function find(p, ops) { // one job per photo and crop, however often it is asked for
+  const key = p.id + 'subject' + geoKey(ops); if (jobs.has(key)) return jobs.get(key); if (maps.has(key)) return Promise.resolve(); const j = (async () => {
+    try { const c = await photoInput(p, ops), r = await ask('subject', pixels(c), ({ load, size }) => { const m = load !== undefined && load < 1 ? `Getting the cut-out AI, first time only (${Math.round(load * 100)}% of ${Math.round(size / 1e6)} MB)` : 'Cutting out your subject…'; if (S.note !== m) { S.note = m; bump(); } }); maps.set(key, keepAsset(mapCanvas(r, 0, c.width, c.height))); }
+    catch (e) { console.warn('cut-out:', e); maps.set(key, 'none'); if (!warned) { warned = true; toast('Cut-outs need the AI download. Using whole photos for now.'); } } finally { jobs.delete(key); if (!jobs.size) S.note = null; bump(); again(); } })(); jobs.set(key, j); bump(); return j;
+}
+const flatOps = p => p.ops.filter(o => !isPost(o));
 export async function pickAt(x, y, minus) {
   const T = S.tool, p = cur(); T.pts = [...(T.pts || []), [x, y, minus ? 0 : 1]]; const before = T.pts, up = T.k ? p.ops.slice(0, p.ops.findIndex(o => o.k === T.k)) : p.ops;
   const ok = await aiRun(async () => { const c = await photoInput(p, up), r = await ask('pick', { ...pixels(c), points: T.pts, key: p.id + geoKey(up) }, onAi('pick')); if (stopAi) throw Error('stopped'); T.per = { ...T.per, [p.id]: { mask: keepAsset(mapCanvas(r, 1.6, c.width, c.height)) } }; });
@@ -207,20 +226,22 @@ async function edited(p, orig, max) { // the photo with its edits, but without i
   const c = await decode(p.blob, max); if (orig) return c; const ops = p.ops.filter(inDeck); if (!ops.length) return c; const src = upload(c), r = compose({ ...p, fmt: F0, ops }, src); free(src);
   if (!r.a) { const o = toCanvas(r.t); done(r); return o; } const d = readTex(r.t), a = readTex(r.a), o = makeCanvas(r.t.w, r.t.h); for (let i = 3; i < d.length; i += 4) d[i] = a[i - 3]; o.getContext('2d').putImageData(new ImageData(d, o.width, o.height), 0, 0); done(r); return o;
 }
-async function pump() { if (midBusy) return; midBusy = true; while (midQ.length) { const { p, orig, k } = midQ.shift(); if (!S.ph.includes(p)) continue; const ops = p.ops; try { mids.set(k, { ops, c: await edited(p, orig, 1300) }); if (mids.size > 44) mids.delete(mids.keys().next().value); view.deck?.(); } catch (e) { console.warn(e); } } midBusy = false; }
-export function deckPhoto(i, orig) { const p = S.ph[i], k = p.id + (orig ? 'o' : ''), m = mids.get(k); if (m && (orig || m.ops === p.ops)) return m.c; if (!midQ.some(q => q.k === k)) { midQ.push({ p, orig, k }); setTimeout(pump, 0); } return m?.c || p.small; }
+async function pump() { if (midBusy) return; midBusy = true; while (midQ.length) { const { p, orig, k } = midQ.shift(); if (!S.ph.includes(p)) continue; const ops = p.ops; try { mids.set(k, { ops, im: await edited(p, orig, 1300), cut: null }); if (mids.size > 44) mids.delete(mids.keys().next().value); view.deck?.(); } catch (e) { console.warn(e); } } midBusy = false; }
+export function deckPhoto(i, orig) {
+  const p = S.ph[i], k = p.id + (orig ? 'o' : ''), m = mids.get(k), fresh = m && (orig || m.ops === p.ops); if (!fresh && !midQ.some(q => q.k === k)) { midQ.push({ p, orig, k }); setTimeout(pump, 0); } if (!m) return { im: p.small, cut: null };
+  if (orig || !carousel(S.deck?.id)?.cut) return m; const mask = subject(p, flatOps(p)); if (mask && m.mask !== mask && fresh) { m.mask = mask; m.cut = cutOut(m.im, mask); } return m;
+}
 export const deckIds = () => S.ph.map(p => p.id);
 export function deckLayout(d = S.deck) { const w = d.ph[0]?.p, p = S.ph.find(q => q.id === w) || S.ph[0], [a, b] = p ? srcSize(p) : [3, 2]; return layout(d, S.ph.length || 6, a / b); }
-let demo; const demos = () => demo ||= [0, 1, 2].map(n => scene(480, 360, n));
-export function deckThumb(cv, id) { const has = S.ph.length > 0, d = newDeck(id), ids = has ? deckIds() : [0, 1, 2, 3, 4, 5], L = layout(d, Math.max(3, Math.min(ids.length, 6)), 2.4), n = Math.min(3, L.N), k = cv.width / (n * SW); cv.height = Math.round(L.H * k); const x = cv.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); paint(x, d, L, i => has ? S.ph[i % S.ph.length].small : demos()[i % 3], ids, 0, n * SW); x.fillStyle = '#ffffffb0'; for (let i = 1; i < n; i++) x.fillRect(i * SW - 4, 0, 8, L.H); }
-export const occPhoto = () => cur()?.small || demos()[0];
+let demo; export const demos = () => demo ||= [0, 1, 2].flatMap(n => [person(n), { im: scene(480, 400, n), cut: null }]);
+export function deckThumb(cv, id) { const d = newDeck(id), ids = [0, 1, 2, 3, 4, 5], L = layout(d, 6, 2.4), n = Math.min(3, L.N), k = cv.width / (n * SW); cv.height = Math.round(L.H * k); const x = cv.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); paint(x, d, L, i => demos()[i], ids, 0, n * SW); x.fillStyle = '#ffffffb0'; for (let i = 1; i < n; i++) x.fillRect(i * SW - 4, 0, 8, L.H); }
 export function startDeck(id) { if (!S.ph.length) { choose('image/*', true, async f => { await addFiles(f); if (S.ph.length) startDeck(id); }); return; } const old = S.deck; S.deck = { ...newDeck(id, old?.shape), ph: {} }; S.pick = null; S.tab = 'templates'; record(); refresh(); if (S.ph.length < 3 && id !== 'pano' && id !== 'ba') toast('Works best with three or more photos', 'Add photos', pickPhotos); }
 export function updDeck(o, live) { S.deck = { ...S.deck, ...o }; if (!live) record(); bump(); view.deck?.(); }
 export const deckText = (id, o, live) => 's' in o ? updDeck({ tx: { ...S.deck.tx, [id]: o.s } }, live) : updDeck({ ts: { ...S.deck.ts, [id]: { ...S.deck.ts[id], ...o } } }, live);
 export const deckSlot = (i, o, live) => updDeck({ ph: { ...S.deck.ph, [i]: { ...S.deck.ph[i], ...o } } }, live);
 export function closeDeck() { S.deck = S.pick = null; record(); refresh(); }
 export function deckColours() { // a palette taken from the photos themselves
-  const b = {}; for (const p of S.ph.slice(0, 8)) { const c = makeCanvas(40, 40), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(deckPhoto(S.ph.indexOf(p)), 0, 0, 40, 40); const d = x.getImageData(0, 0, 40, 40).data; for (let i = 0; i < d.length; i += 4) { const k = [d[i] >> 5, d[i + 1] >> 5, d[i + 2] >> 5].join(), q = b[k] ||= [0, 0, 0, 0]; q[0] += d[i]; q[1] += d[i + 1]; q[2] += d[i + 2]; q[3]++; } }
+  const b = {}; for (const p of S.ph.slice(0, 8)) { const c = makeCanvas(40, 40), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(deckPhoto(S.ph.indexOf(p)).im, 0, 0, 40, 40); const d = x.getImageData(0, 0, 40, 40).data; for (let i = 0; i < d.length; i += 4) { const k = [d[i] >> 5, d[i + 1] >> 5, d[i + 2] >> 5].join(), q = b[k] ||= [0, 0, 0, 0]; q[0] += d[i]; q[1] += d[i + 1]; q[2] += d[i + 2]; q[3]++; } }
   const L = Object.values(b).filter(q => q[3] > 8).map(q => { const c = q.slice(0, 3).map(v => v / q[3]), a = Math.max(...c), z = Math.min(...c); return { c, n: q[3], s: a ? (a - z) / a : 0, l: (c[0] * .3 + c[1] * .59 + c[2] * .11) / 255 }; }); if (!L.length) return; const hex = (c, k = 0) => '#' + c.map(v => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)).toString(16).padStart(2, '0')).join('');
   const vivid = [...L].sort((p, q) => q.s * (1 - Math.abs(q.l - .5)) * Math.sqrt(q.n) - p.s * (1 - Math.abs(p.l - .5)) * Math.sqrt(p.n)), dark = [...L].sort((p, q) => p.l - q.l)[0], light = [...L].sort((p, q) => q.l - p.l)[0], lumi = h => [1, 3, 5].reduce((s, i, j) => s + parseInt(h.slice(i, i + 2), 16) * [.3, .59, .11][j], 0) / 255, B = carousel(S.deck.id).pal, far = vivid.find(v => Math.hypot(...v.c.map((x, i) => x - vivid[0].c[i])) > 90) || vivid[0];
   const role = (o, i) => { const l = lumi(o); return i === 0 && l > .35 && l < .75 ? hex(vivid[0].c) : l > .75 ? hex(light.c, light.l > .8 ? .35 : .7) : l < .35 ? hex(dark.c, dark.l > .3 ? -.6 : -.15) : hex((i === 2 ? vivid[0] : far).c); }; updDeck({ pal: B.map(role) });
@@ -229,18 +250,19 @@ export function shufflePhotos() { const ids = deckIds(), L = deckLayout(), n = M
 export async function saveDeck(type) {
   if (S.busy) return; S.sheet = null; const d = S.deck, L = deckLayout(d), ids = deckIds(), big = new Map(), x0 = type === 'image/png' ? 'png' : 'jpg', files = [];
   try {
-    const need = new Map(); paint(makeCanvas(8, 8).getContext('2d'), d, L, (i, o) => { need.set(i + (o ? 'o' : ''), [i, o]); return null; }, ids); let k = 0; for (const [key, [i, o]] of need) { S.busy = { m: `Preparing photo ${++k} of ${need.size}`, p: k / need.size * .5 }; bump(); big.set(key, await edited(S.ph[i], o, 1900)); }
+    const need = new Map(); paint(makeCanvas(8, 8).getContext('2d'), d, L, (i, o) => { need.set(i + (o ? 'o' : ''), [i, o]); return null; }, ids); let k = 0; for (const [key, [i, o]] of need) { S.busy = { m: `Preparing photo ${++k} of ${need.size}`, p: k / need.size * .5 }; bump(); const p = S.ph[i], im = await edited(p, o, 1900); let cut = null; if (!o && carousel(d.id).cut) { await find(p, flatOps(p)); cut = cutOut(im, subject(p, flatOps(p))); } big.set(key, { im, cut }); }
     for (let i = 0; i < L.N; i++) { S.busy = { m: `Saving slide ${i + 1} of ${L.N}`, p: .5 + i / L.N / 2 }; bump(); await new Promise(r => setTimeout(r, 10)); const c = makeCanvas(SW, L.H), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.translate(-i * SW, 0); paint(x, d, L, (a, o) => big.get(a + (o ? 'o' : '')), ids, i * SW, (i + 1) * SW); const b = await new Promise(ok => c.toBlob(ok, type, .95)); files.push([`carousel-${String(i + 1).padStart(2, '0')}.${x0}`, new Uint8Array(await b.arrayBuffer())]); }
     flush(); if (window.desktop) { const r = await window.desktop.save(files); toast(r ? `Saved ${files.length} slides to ${r}` : 'Not saved'); } else { const a = document.createElement('a'); a.href = URL.createObjectURL(zip(files)); a.download = 'picklight-carousel.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); toast(`${files.length} slides saved, numbered in order`); }
   } catch (e) { console.error(e); toast('That did not save. Try JPG, or fewer slides.'); } finally { S.busy = null; bump(); }
 }
-export function openOccasion(id) { // reopen the frame already on the photo, or start one
+export function openOccasion(id) { // reopen the scene already on the photo, or start one
   if (!S.ph.length) { choose('image/*', true, async f => { await addFiles(f); if (S.ph.length) openOccasion(id); }); return; } const has = (S.all ? S.ph[0] : cur()).ops.find(o => o.t === 'occ' && (!S.all || S.ph.every(p => p.ops.some(q => q.k === o.k)))); if (has) { openTool('occ', has); if (has.id !== id) upd(occasionOp(id)); } else openTool('occ', null, { set: occasionOp(id) });
 }
 
 // ── saving
 export async function render(p, type) {
-  const F = p.fmt.id !== 'orig', c = await decode(p.blob, F ? Math.min(3200, MAXTEX) : MAXTEX), src = upload(c), r = compose(p, src); free(src); const png = type === 'image/png' && r.a; let mt = null; if (png) { mt = readTex(r.a); free(r.a); r.a = null; }
+  const oc = p.ops.findLast(o => o.t === 'occ'); if (oc && !oc.nocut && occ(oc.id)?.cut) await find(p, flatOps(p));
+  const F = p.fmt.id !== 'orig' || oc, c = await decode(p.blob, F ? Math.min(3200, MAXTEX) : MAXTEX), src = upload(c), r = compose(p, src); free(src); const png = type === 'image/png' && r.a; let mt = null; if (png) { mt = readTex(r.a); free(r.a); r.a = null; }
   const t = png ? r.t : flat(r, true), d = readTex(t), w = t.w, h = t.h; if (mt) for (let i = 0; i < w * h; i++) d[i * 4 + 3] = mt[i * 4]; free(t); flush();
   const o = makeCanvas(w, h); o.getContext('2d').putImageData(new ImageData(d, w, h), 0, 0); const b = await new Promise(ok => o.toBlob(ok, type, .95)); if (!b) throw Error('encode'); return Object.assign(b, { W: w, H: h });
 }
@@ -271,7 +293,7 @@ export async function start() {
     if (st) { S.i = clamp(st.i, 0, Math.max(0, S.ph.length - 1)); S.all = st.all && many(); if (S.ph.length && st.deck && carousel(st.deck.id)) S.deck = st.deck; } idb(s => { s.getAllKeys().onsuccess = e => e.target.result.forEach(k => { if (/^[ab]/.test(k) && !used.has(k)) s.delete(k); }); }).catch(() => {});
   } catch { }
   S.hist = [Object.assign(S.ph.map(p => ({ p, ops: p.ops, fmt: p.fmt })), { deck: S.deck })]; S.hi = 0; S.ready = true; refresh();
-  Promise.all([...FONTS.map(f => [f[1], f[2]]), ...Object.values(FACES).map(f => [f[1], f[0]])].map(([w, f]) => document.fonts.load(`${w} 20px "${f}"`))).then(() => { S.fonts = 1; bump(); kick(); view.deck?.(); }).catch(() => {});
+  Promise.all(FONTS.map(f => [f[1], f[2]]).map(([w, f]) => document.fonts.load(`${w} 20px "${f}"`)).concat(Object.keys(FACES).map(f => document.fonts.load(font(f, 20))))).then(() => { S.fonts = 1; bump(); kick(); view.deck?.(); }).catch(() => {});
   window.desktop?.onOpen(fs => addFiles(fs.map(f => new File([f.data], f.name, { type: f.type })))); window.desktop?.onMenu(m => ({ open: pickPhotos, save: () => { if (S.ph.length && !S.tool) { S.sheet = 'save'; bump(); } }, undo: () => go(-1), redo: () => go(1) })[m]?.());
 }
-if (location.hash === '#test') window.__t = { deckLayout, startDeck, S, render, LOOKS, TOOLS, FORMATS, assets, parse, go };
+if (location.hash === '#test') window.__t = { openOccasion, CAROUSELS, OCCASIONS, occasionOp, deckLayout, startDeck, S, render, LOOKS, TOOLS, FORMATS, assets, parse, go };

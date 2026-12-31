@@ -1,7 +1,7 @@
 // Small vector illustrations drawn on a 2D canvas. Everything here is original and scales to any size.
 export const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647;
 const TAU = Math.PI * 2;
-export const shade = (h, k) => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return '#' + c.map(x => Math.round(k > 0 ? x + (255 - x) * k : x * (1 + k)).toString(16).padStart(2, '0')).join(''); };
+export const shade = (h, k) => { if (h.length === 4) h = '#' + [...h.slice(1)].map(q => q + q).join(''); const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return '#' + c.map(x => Math.round(k > 0 ? x + (255 - x) * k : x * (1 + k)).toString(16).padStart(2, '0')).join(''); };
 export const lin = (x, x0, y0, x1, y1, ...c) => { const g = x.createLinearGradient(x0, y0, x1, y1); c.forEach((q, i) => g.addColorStop(i / (c.length - 1), q)); return g; };
 export const at = (x, X, Y, r, s, f) => { x.save(); x.translate(X, Y); x.rotate(r); x.scale(s, s); f(); x.restore(); };
 const el = (x, X, Y, a, b, r = 0) => { x.beginPath(); x.ellipse(X, Y, a, b, r, 0, TAU); x.fill(); };
