@@ -1,0 +1,22 @@
+name: AI test
+on: { workflow_dispatch: {}, push: { branches: [main], paths: ['src/ai/**', 'tests/ai.cjs', '.github/workflows/ai-test.yml'] } }
+permissions: { contents: write }
+jobs:
+  ai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1, ONNXRUNTIME_NODE_INSTALL: skip }
+      - run: npm run build && npm i --no-save playwright && npx playwright install --with-deps chromium
+      - id: t
+        continue-on-error: true
+        run: node tests/ai.cjs
+      - if: always()
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git checkout --orphan test-ai && git rm -rfq --cached . && git add -f results && git commit -qm "AI test ${{ github.sha }} ${{ steps.t.outcome }}" && git push -f origin test-ai
+      - if: steps.t.outcome != 'success'
+        run: exit 1

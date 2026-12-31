@@ -1,0 +1,4 @@
+// Stand-in AI for interface tests: simple shapes instead of real models.
+self.onmessage = ({ data: m }) => { if (m.base) return; const p = m.payload, n = p.w * p.h, id = m.id; self.postMessage({ id, load: .4, size: 44e6 });
+  setTimeout(() => { self.postMessage({ id, work: 1 }); let d; if (m.task === 'erase') { d = new Uint8ClampedArray(p.data.slice(0)); for (let i = 0; i < n; i++) { d[i*4] = 0; d[i*4+1] = 200; d[i*4+2] = 0; } } else { d = new Uint8Array(n); for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) { const q = Math.hypot((x / p.w - .5) / .28, (y / p.h - .5) / .42); d[y * p.w + x] = m.task === 'depth' ? 255 * Math.max(0, 1 - q * .6) : m.task === 'pick' ? (Math.hypot(x / p.w - p.points[0][0], y / p.h - p.points[0][1]) < .12 ? 255 : 0) : q < 1 ? 255 : 0; } }
+    setTimeout(() => self.postMessage({ id, done: { data: d, w: p.w, h: p.h } }), 60); }, 60); };
