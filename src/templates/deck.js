@@ -12,7 +12,7 @@ const off = document.createElement('canvas');
 // get(photo index, original?) returns { im, cut }. Returns hit boxes for the editor.
 export function paint(x, d, L, get, ids, from = 0, to = L.width) {
   const hits = [], out = (X, w) => X > to + 260 || X + w < from - 260; for (const e of L.els) {
-    if (e.k === 'dr') { if (e.X !== undefined && out(e.X, e.W)) continue; x.save(); e.f(x); x.restore(); continue; }
+    if (e.k === 'dr') { if (e.X !== undefined && out(e.X, e.W)) continue; x.save(); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; e.f(x); x.restore(); continue; }
     if (e.k === 'ph') {
       const pi = photoFor(d, e, ids), v = d.ph[e.i] || {}; if (!e.only) hits.push({ k: 'ph', i: e.i, p: pi, box: [e.x, e.y, e.w, e.h], rot: e.about ? 0 : e.rot || 0, of: e.of, st: e.st }); if (out(e.x, e.w)) continue; const src = get(pi, e.orig); x.save();
       if (e.about) { const X = e.cx ?? e.x + e.w / 2; x.translate(X, e.cy); x.rotate(e.rot); x.translate(-X, -e.cy); }
@@ -26,7 +26,7 @@ export function paint(x, d, L, get, ids, from = 0, to = L.width) {
       x.save(); if (e.rot) { const cx = e.cx ?? e.x + e.w / 2, cy = e.cy ?? e.y - (e.about || 0); x.translate(cx, cy); x.rotate(e.rot); x.translate(-cx, -cy); } const o = { ...e, rot: 0, f: st.f || e.f, s: e.size * (st.k || 1), h: e.h && e.h * Math.max(1, st.k || 1), c: col, c2: P(e.c2), fx: st.fx === undefined ? e.fx : st.fx };
       if (e.fp !== undefined) { // letters filled with a photo
         const w = e.w + 40, h = (e.h || 400) * Math.max(1, st.k || 1) + 80, k = Math.min(1.4, Math.abs(x.getTransform().a) * 1.2 || 1); off.width = Math.ceil(w * k); off.height = Math.ceil(h * k); const y = off.getContext('2d'); y.scale(k, k); const q = { ...o, c: '#fff', fx: '' }, u = write(y, s, 20, h / 2, e.w, { ...q, va: 'mid' }); const src = get(photoFor(d, { i: e.fp }, ids)); y.globalCompositeOperation = 'source-in'; if (src?.im) cover(y, src.im, 0, u[1], w, u[3], d.ph[e.fp] || {});
-        const X = e.x - 20 + dx, Y = e.y - h / 2 + dy; x.save(); x.shadowColor = '#0008'; x.shadowBlur = 18; x.shadowOffsetY = 8; x.lineWidth = 30; for (let a = 0; a < 20; a++) { } x.restore(); write(x, s, e.x + dx, e.y + dy, e.w, { ...o, c: e.edge || '#fff', fx: 'sticker', c2: e.edge || '#fff' }); x.drawImage(off, X, Y, w, h); b = [e.x + dx, Y + u[1], e.w, u[3]];
+        const X = e.x - 20 + dx, Y = e.y - h / 2 + dy; x.save(); x.shadowColor = '#0008'; x.shadowBlur = 18; x.shadowOffsetY = 8; x.lineWidth = 30; x.restore(); write(x, s, e.x + dx, e.y + dy, e.w, { ...o, c: e.edge || '#fff', fx: 'sticker', c2: e.edge || '#fff' }); x.drawImage(off, X, Y, w, h); b = [e.x + dx, Y + u[1], e.w, u[3]];
       } else b = write(x, s, e.x + dx, e.y + dy, e.w, o).slice(0, 4); x.restore();
     } hits.push({ k: 'tx', id: e.id, box: b, rot: 0, empty: !s.trim() });
   } return hits;

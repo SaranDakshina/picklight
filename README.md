@@ -6,7 +6,7 @@ A photo editor with private AI. Edit a whole set together or one photo at a time
 - **Mac app:** see [Releases](https://github.com/SaranDakshina/picklight/releases)
 
 ## What makes it different
-**Templates that use your edited photos.** 29 carousels run photos and lettering across the swipe: travel, sport, fun, motivation, food, music, love, pets, business and plain layouts. 56 occasion scenes put your photo inside an illustration: 23 festivals, 12 celebrations, 15 places from Tamil Nadu to New Zealand, plus sport, motivation and business. The on-device AI cuts people out so they can stand in front of the art. Words, fonts, lettering effects, colours and photos can all be changed, and slides save numbered in posting order. All the art is original and drawn in code.
+**Templates that use your edited photos.** 29 carousels run photos and lettering across the swipe: travel, sport, fun, motivation, food, music, love, pets, business and plain layouts. 67 occasion scenes put your photo inside an illustration: 23 festivals, 17 celebrations, 15 places from Tamil Nadu to New Zealand, plus fun, sport, motivation and business. The on-device AI cuts people out so they can stand in front of the art. Words, fonts, lettering effects, colours and photos can all be changed, and slides save numbered in posting order. All the art is original and drawn in code.
 
 **Private AI.** Every AI tool runs on the person's own device: background removal, tap-to-select, object eraser, portrait blur and relighting. There is no account, no upload and no cost per edit. Each model downloads once, the first time it is used.
 
