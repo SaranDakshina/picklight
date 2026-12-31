@@ -32,6 +32,13 @@ export function write(x, t, X, Y, w, o = {}) {
   const lh = k * lh0, H = L.length * lh, y0 = va === 'top' ? Y : va === 'mid' ? Y - H / 2 : Y - H; x.textBaseline = 'middle'; const tx = al === 'left' ? X : al === 'right' ? X + w : X + w / 2;
   L.forEach((l, i) => { x.textAlign = al; x.fillStyle = c; x.font = font(f, k); line(x, l, tx, y0 + (i + .5) * lh + k * (UP[f] || 0), k, o, i); }); x.restore(); return [X, y0, w, H, k];
 }
+// Shrinking with the browser's medium or high smoothing makes Chrome 161 drop everything already drawn, so photos step down by halves here and are drawn with plain smoothing.
+const halves = new WeakMap();
+export function put(x, im, a, b, c, d, X, Y, w, h) {
+  const t = x.getTransform(), k = Math.hypot(t.a, t.b) * w / c; let n = 0; while (n < 5 && k * 2 ** (n + 1) <= 1.05) n++; let L = halves.get(im); if (n && !L) halves.set(im, L = []); let q = im;
+  for (let i = 0; i < n; i++) { if (!L[i]) { const o = document.createElement('canvas'); o.width = Math.max(1, Math.round(q.width / 2)); o.height = Math.max(1, Math.round(q.height / 2)); const y = o.getContext('2d'); y.imageSmoothingQuality = 'low'; y.drawImage(q, 0, 0, o.width, o.height); L[i] = o; } q = L[i]; }
+  const u = q.width / im.width, v = q.height / im.height; x.imageSmoothingQuality = 'low'; x.drawImage(q, a * u, b * v, c * u, d * v, X, Y, w, h);
+}
 export function cover(x, im, X, Y, w, h, v = {}) { // fills a box with a photo; v is the person's own pan and zoom
-  const iw = im.width, ih = im.height, z = v.z || 1, k = Math.max(w / iw, h / ih) * z, sw = w / k, sh = h / k, mx = (iw - sw) / 2, my = (ih - sh) / 2; x.drawImage(im, mx + (v.x || 0) * mx, my + (v.y || 0) * my, sw, sh, X, Y, w, h);
+  const iw = im.width, ih = im.height, z = v.z || 1, k = Math.max(w / iw, h / ih) * z, sw = w / k, sh = h / k, mx = (iw - sw) / 2, my = (ih - sh) / 2; put(x, im, mx + (v.x || 0) * mx, my + (v.y || 0) * my, sw, sh, X, Y, w, h);
 }

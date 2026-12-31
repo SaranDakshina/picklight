@@ -1,5 +1,5 @@
 // Photo effects for templates: shapes, torn paper, duotone and halftone, cut-out stickers, pop-out subjects, textures.
-import { cover } from './draw.js';
+import { cover, put } from './draw.js';
 export const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647;
 const TAU = Math.PI * 2, mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 
@@ -57,7 +57,7 @@ export function photo(x, src, X, Y, w, h, o = {}) {
   let { im, cut } = src || {}; if (!im) { x.save(); shape(x, o.sh, X, Y, w, h, o.r); x.fillStyle = '#8886'; x.fill(); x.restore(); return; } if (o.nocut) cut = null; const v = o.v || {}, cx = X + w / 2, cy = Y + h / 2; x.save(); if (o.rot) { x.translate(cx, cy); x.rotate(o.rot); x.translate(-cx, -cy); }
   const T = q => o.tr ? treat(q, ...o.tr) : q;
   if (o.only) { if (cut) { if (o.up) { x.beginPath(); x.rect(X - w, Y - h * 2, w * 3, h * 2 + h * .5); x.clip(); } over(x, T(cut), X, Y, w, h, v, o); } x.restore(); return; }
-  if (o.st && cut) { const s = sticker(T(cut), o.edge || '#ffffff', o.st === true ? .03 : o.st), k = Math.min(w / s.width, h / s.height) * (v.z || 1), W = s.width * k, H = s.height * k; if (o.sd !== 0) shadow(x, o.sd || 26); x.drawImage(s, cx - W / 2 - (v.x || 0) * w * .5, (o.base ? Y + h - H : cy - H / 2) - (v.y || 0) * h * .5, W, H); x.restore(); return; }
+  if (o.st && cut) { const s = sticker(T(cut), o.edge || '#ffffff', o.st === true ? .03 : o.st), k = Math.min(w / s.width, h / s.height) * (v.z || 1), W = s.width * k, H = s.height * k; if (o.sd !== 0) shadow(x, o.sd || 26); put(x, s, 0, 0, s.width, s.height, cx - W / 2 - (v.x || 0) * w * .5, (o.base ? Y + h - H : cy - H / 2) - (v.y || 0) * h * .5, W, H); x.restore(); return; }
   const sh = o.st && !o.sh ? 'blob' : o.sh; if (o.st && ['circle', 'flower', 'seal', 'star', 'blob'].includes(sh)) { const q = Math.min(w, h) * .94; Y = o.base ? Y + h - q - h * .04 : Y + (h - q) / 2; X = X + (w - q) / 2; w = h = q; } const bd = o.bd || (o.st && !cut ? [14, o.edge || '#ffffff'] : null), pop = o.pop && cut ? (o.pop === true ? .3 : o.pop) : 0;
   if (sh === 'torn') { x.save(); if (o.sd !== 0) shadow(x, o.sd || 24); x.beginPath(); torn(x, X, Y, w, h, o.r || 3, Math.min(w, h) * .022); x.fillStyle = o.paper || '#fbf8f1'; x.fill(); x.restore(); }
   else if (bd || o.sd) { x.save(); if (o.sd) shadow(x, o.sd); const g = bd ? bd[0] : 0; if (bd && sh && !['circle', 'arch'].includes(sh) && sh !== 'rect') { shape(x, sh, X, Y, w, h, o.r); x.strokeStyle = bd[1]; x.lineWidth = g * 2; x.lineJoin = 'round'; x.stroke(); } else { shape(x, sh, X - g, Y - g, w + 2 * g, h + 2 * g, o.r ? o.r + g : 0); x.fillStyle = bd ? bd[1] : '#fff'; x.fill(); } x.restore(); }
