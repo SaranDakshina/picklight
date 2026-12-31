@@ -297,4 +297,4 @@ export async function start() {
   Promise.all(FONTS.map(f => [f[1], f[2]]).map(([w, f]) => document.fonts.load(`${w} 20px "${f}"`)).concat(Object.keys(FACES).map(f => document.fonts.load(font(f, 20))))).then(() => { S.fonts = 1; bump(); kick(); view.deck?.(); }).catch(() => {});
   window.desktop?.onOpen(fs => addFiles(fs.map(f => new File([f.data], f.name, { type: f.type })))); window.desktop?.onMenu(m => ({ open: pickPhotos, save: () => { if (S.ph.length && !S.tool) { S.sheet = 'save'; bump(); } }, undo: () => go(-1), redo: () => go(1) })[m]?.());
 }
-if (location.hash === '#test') window.__t = { paint, deckPhoto, deckIds, deckDraw: () => view.draw?.(), openOccasion, CAROUSELS, OCCASIONS, occasionOp, deckLayout, startDeck, S, render, LOOKS, TOOLS, FORMATS, assets, parse, go };
+if (location.hash === '#test') window.__t = { drawOccasion, edited, paint, deckPhoto, deckIds, deckDraw: () => view.draw?.(), openOccasion, CAROUSELS, OCCASIONS, occasionOp, deckLayout, startDeck, S, render, LOOKS, TOOLS, FORMATS, assets, parse, go };
