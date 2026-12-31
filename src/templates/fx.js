@@ -10,7 +10,13 @@ export function crease(x, X, Y, w, h, a = .5) { // folded, crumpled paper
   if (!creaseTile) { creaseTile = mk(1080, 1080); const c = creaseTile.getContext('2d'), R = rng(12); c.fillStyle = '#808080'; c.fillRect(0, 0, 1080, 1080); for (let i = 0; i < 90; i++) { const px = R() * 1080, py = R() * 1080, an = R() * TAU, L = 120 + R() * 420, W = 30 + R() * 130, v = R() > .5; c.save(); c.translate(px, py); c.rotate(an); const g = c.createLinearGradient(0, 0, 0, W); g.addColorStop(0, v ? '#ffffff3a' : '#0000002e'); g.addColorStop(1, '#80808000'); c.fillStyle = g; c.beginPath(); c.moveTo(-L, 0); c.lineTo(L, 0); c.lineTo(L * .6, W); c.lineTo(-L * .7, W * .8); c.fill(); c.restore(); } }
   x.save(); x.globalAlpha = a; x.globalCompositeOperation = 'overlay'; x.fillStyle = x.createPattern(creaseTile, 'repeat'); x.fillRect(X, Y, w, h); x.restore();
 }
-export function dots(x, X, Y, w, h, s, c, f = () => .5) { x.fillStyle = c; x.beginPath(); for (let j = 0, r = 0; j < h; j += s * .866, r++) for (let i = (r & 1) * s / 2; i < w; i += s) { const k = f(i / w, j / h) * s * .62; if (k > .4) { x.moveTo(X + i + k, Y + j); x.arc(X + i, Y + j, k, 0, TAU); } } x.fill(); }
+// Halftone dots are drawn once in plain memory and reused: a single shape with thousands of circles can overload a browser's graphics process.
+const dotTiles = new Map();
+export function dots(x, X, Y, w, h, s, c, f = () => .5) {
+  const key = [w, h, s].map(v => v.toFixed(1)).join() + c + f; let t = dotTiles.get(key); if (!t) {
+    t = document.createElement('canvas'); t.width = Math.ceil(w); t.height = Math.ceil(h); const y = t.getContext('2d', { willReadFrequently: true }); y.fillStyle = c; for (let j = 0, r = 0; j < h; j += s * .866, r++) { y.beginPath(); for (let i = (r & 1) * s / 2; i < w; i += s) { const k = f(i / w, j / h) * s * .62; if (k > .4) { y.moveTo(i + k, j); y.arc(i, j, k, 0, TAU); } } y.fill(); }
+    if (dotTiles.size > 11) dotTiles.delete(dotTiles.keys().next().value); dotTiles.set(key, t); } x.drawImage(t, X, Y);
+}
 export function burst(x, X, Y, R, n, c, a = 0, r0 = 0) { x.fillStyle = c; x.beginPath(); for (let i = 0; i < n; i++) { const p = a + i / n * TAU, q = p + TAU / n / 2; x.moveTo(X + Math.cos(p) * r0, Y + Math.sin(p) * r0); x.lineTo(X + Math.cos(p) * R, Y + Math.sin(p) * R); x.lineTo(X + Math.cos(q) * R, Y + Math.sin(q) * R); x.lineTo(X + Math.cos(q) * r0, Y + Math.sin(q) * r0); } x.fill(); }
 export function checker(x, X, Y, w, h, s, a, b) { x.fillStyle = a; x.fillRect(X, Y, w, h); x.fillStyle = b; x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip(); for (let j = 0; j * s < h; j++) for (let i = j & 1; i * s < w; i += 2) x.fillRect(X + i * s, Y + j * s, s + .5, s + .5); x.restore(); }
 
