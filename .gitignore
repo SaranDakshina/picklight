@@ -7,3 +7,4 @@ results
 /m*.jpg
 /m*.png
 .DS_Store
+public/models

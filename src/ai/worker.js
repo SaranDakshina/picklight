@@ -2,7 +2,6 @@
 import { env, pipeline, SamModel, AutoProcessor, RawImage, Tensor } from '@huggingface/transformers';
 import * as ort from 'onnxruntime-web/webgpu';
 
-const MIGAN = 'https://huggingface.co/andraniksargsyan/migan/resolve/406830d0fa60666da0071c342ad2fbc8f30c5c64/migan_pipeline_v2.onnx';
 let base = '/', gpu = null, sam = null; const models = {};
 const post = (m, t) => self.postMessage(m, t || []);
 
@@ -33,8 +32,8 @@ const tasks = {
   },
   async erase(p, id) {
     const s = await load('erase', id, async cb => {
-      const c = await caches.open('picklight-ai').catch(() => null); let r = await c?.match(MIGAN);
-      if (!r) { r = await fetch(MIGAN); if (!r.ok) throw Error('download ' + r.status); const total = +r.headers.get('content-length') || 28079181, rd = r.body.getReader(), parts = []; let got = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; cb({ status: 'progress', file: 'm', loaded: got, total }); } const b = new Blob(parts); c?.put(MIGAN, new Response(b)).catch(() => {}); r = new Response(b); }
+      const url = base + 'models/migan.onnx', c = await caches.open('picklight-ai').catch(() => null); let r = await c?.match(url);
+      if (!r) { r = await fetch(url); if (!r.ok || /html/.test(r.headers.get('content-type'))) throw Error('download ' + r.status); const total = +r.headers.get('content-length') || 28079181, rd = r.body.getReader(), parts = []; let got = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; cb({ status: 'progress', file: 'm', loaded: got, total }); } const b = new Blob(parts); c?.put(url, new Response(b)).catch(() => {}); r = new Response(b); }
       return ort.InferenceSession.create(new Uint8Array(await r.arrayBuffer()), { executionProviders: ['wasm'] });
     });
     post({ id, work: 1 }); const { w, h } = p, n = w * h, d = new Uint8ClampedArray(p.data), im = new Uint8Array(n * 3), mk = new Uint8Array(p.mask).map(x => x > 127 ? 0 : 255);

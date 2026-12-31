@@ -9,7 +9,7 @@
   "license": "UNLICENSED",
   "main": "electron/main.cjs",
   "scripts": {
-    "ort": "node scripts/copy-ort.mjs",
+    "ort": "node scripts/copy-ort.mjs && node scripts/get-eraser.mjs",
     "dev": "npm run ort && vite",
     "build": "npm run ort && vite build",
     "preview": "vite preview",
