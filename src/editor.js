@@ -235,7 +235,7 @@ export function deckPhoto(i, orig) {
 export const deckIds = () => S.ph.map(p => p.id);
 export function deckLayout(d = S.deck) { const w = d.ph[0]?.p, p = S.ph.find(q => q.id === w) || S.ph[0], [a, b] = p ? srcSize(p) : [3, 2]; return layout(d, S.ph.length || 6, a / b); }
 let demo; export const demos = () => demo ||= [0, 1, 2].flatMap(n => [person(n), { im: scene(480, 400, n), cut: null }]);
-export function deckThumb(cv, id) { const d = newDeck(id), ids = [0, 1, 2, 3, 4, 5], L = layout(d, 6, 2.4), n = Math.min(3, L.N), k = cv.width / (n * SW); cv.height = Math.round(L.H * k); const x = cv.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); paint(x, d, L, i => demos()[i], ids, 0, n * SW); x.fillStyle = '#ffffffb0'; for (let i = 1; i < n; i++) x.fillRect(i * SW - 4, 0, 8, L.H); }
+export function deckThumb(cv, id) { const d = newDeck(id), ids = [0, 1, 2, 3, 4, 5], L = layout(d, 6, 2.4), n = Math.min(3, L.N), k = cv.width / (n * SW); cv.height = Math.round(L.H * k); const x = cv.getContext('2d', { willReadFrequently: true }); x.setTransform(k, 0, 0, k, 0, 0); paint(x, d, L, i => demos()[i], ids, 0, n * SW); x.fillStyle = '#ffffffb0'; for (let i = 1; i < n; i++) x.fillRect(i * SW - 4, 0, 8, L.H); }
 export function startDeck(id) { if (!S.ph.length) { choose('image/*', true, async f => { await addFiles(f); if (S.ph.length) startDeck(id); }); return; } const old = S.deck; S.deck = { ...newDeck(id, old?.shape), ph: {} }; S.pick = null; S.tab = 'templates'; record(); refresh(); if (S.ph.length < 3 && id !== 'pano' && id !== 'ba') toast('Works best with three or more photos', 'Add photos', pickPhotos); }
 export function updDeck(o, live) { S.deck = { ...S.deck, ...o }; if (!live) record(); bump(); view.deck?.(); }
 export const deckText = (id, o, live) => 's' in o ? updDeck({ tx: { ...S.deck.tx, [id]: o.s } }, live) : updDeck({ ts: { ...S.deck.ts, [id]: { ...S.deck.ts[id], ...o } } }, live);
@@ -297,4 +297,4 @@ export async function start() {
   Promise.all(FONTS.map(f => [f[1], f[2]]).map(([w, f]) => document.fonts.load(`${w} 20px "${f}"`)).concat(Object.keys(FACES).map(f => document.fonts.load(font(f, 20))))).then(() => { S.fonts = 1; bump(); kick(); view.deck?.(); }).catch(() => {});
   window.desktop?.onOpen(fs => addFiles(fs.map(f => new File([f.data], f.name, { type: f.type })))); window.desktop?.onMenu(m => ({ open: pickPhotos, save: () => { if (S.ph.length && !S.tool) { S.sheet = 'save'; bump(); } }, undo: () => go(-1), redo: () => go(1) })[m]?.());
 }
-if (location.hash === '#test') window.__t = { openOccasion, CAROUSELS, OCCASIONS, occasionOp, deckLayout, startDeck, S, render, LOOKS, TOOLS, FORMATS, assets, parse, go };
+if (location.hash === '#test') window.__t = { deckDraw: () => view.draw?.(), openOccasion, CAROUSELS, OCCASIONS, occasionOp, deckLayout, startDeck, S, render, LOOKS, TOOLS, FORMATS, assets, parse, go };
