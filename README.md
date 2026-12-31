@@ -20,7 +20,7 @@ npm run dev        # website, at localhost:5173
 npm run desktop    # Mac app from source
 npm run dist:mac   # Mac installers, in release/
 ```
-Pushing to `main` updates the website. Pushing a tag such as `v1.0.1` builds and releases the Mac app.
+Pushing to `main` updates the website. To release the Mac app, raise the version in `package.json`, then run the **Mac app** workflow from the Actions tab.
 
 ## Where things are
 - `src/templates` carousels, occasion frames and their illustrations

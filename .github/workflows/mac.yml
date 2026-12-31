@@ -1,9 +1,13 @@
 name: Mac app
-on: { push: { tags: ['v*'] }, workflow_dispatch: {} }
+on:
+  push: { tags: ['v*'] }
+  workflow_dispatch:
+    inputs:
+      runner: { description: Which GitHub Mac to build on, type: choice, default: macos-latest, options: [macos-latest, macos-15-intel] }
 permissions: { contents: write }
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -14,17 +18,18 @@ jobs:
         id: smoke
         continue-on-error: true
         run: |
-          mkdir -p results && hdiutil attach release/*-arm64.dmg -mountpoint /tmp/pl && cp -R /tmp/pl/Picklight.app /tmp/ && hdiutil detach /tmp/pl
+          mkdir -p results && hdiutil attach release/*-$(uname -m | sed s/x86_64/x64/).dmg -mountpoint /tmp/pl && cp -R /tmp/pl/Picklight.app /tmp/ && hdiutil detach /tmp/pl
           codesign --verify --deep --verbose /tmp/Picklight.app 2>&1 | tee results/sign.txt
           PICKLIGHT_SMOKE="$PWD/results" perl -e 'alarm 420; exec @ARGV' /tmp/Picklight.app/Contents/MacOS/Picklight
       - name: Keep the test pictures
         if: always()
         run: |
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
-          git checkout --orphan test-mac && git rm -rfq --cached . && mkdir -p results && touch results/none && git add -f results && git commit -qm "Mac test ${{ github.sha }} ${{ steps.smoke.outcome }}" && git push -f origin test-mac
+          git checkout --orphan test-mac && git rm -rfq --cached . && mkdir -p results && touch results/none && git add -f results && git commit -qm "Mac test ${{ github.sha }} ${{ steps.smoke.outcome }}" && git push -f origin test-mac; git checkout -qf $GITHUB_SHA
       - if: steps.smoke.outcome != 'success'
         run: exit 1
-      - if: startsWith(github.ref, 'refs/tags/')
+      - name: Publish the release
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release create "$GITHUB_REF_NAME" release/*.dmg --title "Picklight for Mac ${GITHUB_REF_NAME#v}" --notes "For Macs with Apple silicon (M1 or newer), download the arm64 file. For older Intel Macs, download the x64 file."
+          V="v$(node -p "require('./package.json').version")"
+          gh release view "$V" >/dev/null 2>&1 && gh release upload "$V" release/*.dmg --clobber || gh release create "$V" release/*.dmg --target "$GITHUB_SHA" --title "Picklight for Mac ${V#v}" --notes "For Macs with Apple silicon (M1 or newer), download the arm64 file. For older Intel Macs, download the x64 file."
