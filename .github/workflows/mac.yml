@@ -26,4 +26,5 @@ jobs:
         run: exit 1
       - if: startsWith(github.ref, 'refs/tags/')
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "$GITHUB_REF_NAME" release/*.dmg --title "Picklight for Mac ${GITHUB_REF_NAME#v}" --notes "Apple silicon Macs (M1 or newer): the arm64 file. Older Intel Macs: the x64 file."
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/*.dmg --title "Picklight for Mac ${GITHUB_REF_NAME#v}" --notes "For Macs with Apple silicon (M1 or newer), download the arm64 file. For older Intel Macs, download the x64 file."
