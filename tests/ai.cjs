@@ -9,7 +9,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javasc
   const run = async (n, f) => { try { say(`${n}: ${await f()}`); } catch (e) { bad++; say(`FAIL ${n}: ${e.message.slice(0, 300)}`); await shot('fail-' + n).catch(() => {}); if (await p.$('#no')) await p.click('#no').catch(() => {}); } }; await p.goto('http://localhost:8131/#test'); await W(1000);
   for (const [i, f] of [[1, 'tests/p1.jpg'], [2, 'tests/p2.jpg'], [3, 'tests/p3.jpg']]) {
     if (i > 1) await p.evaluate(() => { __t.S.ph.length = 0; __t.S.i = 0; __t.S.all = false; }); await add(f); await p.click('[data-tab=ai]');
-    await run('cut' + i, async () => { await p.click('[data-tool=cut]'); const t = await free(240000); await p.waitForSelector('#yes', { timeout: 2000 }); await W(800); await shot('cut' + i); await p.click('#no'); return t + ' ms'; });
+    await run('cut' + i, async () => { await p.click('[data-tool=cut]'); const t = await free(240000); await p.waitForSelector('#yes', { timeout: 2000 }); await W(800); await shot('cut' + i); if (i === 2) { const m = await box(); await p.mouse.click(...m(.35, .55)); await free(240000); await W(700); await shot('cut2-tapped'); } await p.click('#no'); return t + ' ms'; });
     await run('depth' + i, async () => { await p.click('[data-tool=dblur]'); const t = await free(240000); await p.waitForSelector('#yes', { timeout: 2000 }); const m = await box(); await p.mouse.click(...m(.45, .3)); await W(800); await shot('blur' + i); await p.click('#no'); await p.click('[data-tool=light]'); await W(1800); await shot('light' + i); await p.click('#no'); return t + ' ms'; });
   }
   await p.evaluate(() => { __t.S.ph.length = 0; __t.S.i = 0; }); await add('tests/p1.jpg'); await p.click('[data-tab=ai]');

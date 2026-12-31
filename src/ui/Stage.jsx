@@ -25,7 +25,7 @@ export function Stage() {
       if (ui === 'crop') { const d = T.d, x = d.x * w, y = d.y * h, W = d.w * w, H = d.h * h, L = 20 * k; s = `<path d="M-4000-4000H9000V9000H-4000zM${x} ${y}V${y + H}H${x + W}V${y}z" fill="#000" fill-opacity=".6"/><rect x="${x}" y="${y}" width="${W}" height="${H}" fill="none" stroke="#fff" stroke-width="${1.5 * k}"/>`; for (const i of [1, 2]) s += ln(x + W * i / 3, y, x + W * i / 3, y + H) + ln(x, y + H * i / 3, x + W, y + H * i / 3); for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) s += `<path d="M${x + W * a + (a ? -L : L)} ${y + H * b}H${x + W * a}V${y + H * b + (b ? -L : L)}" stroke="#fff" stroke-width="${4 * k}" fill="none"/>`; }
       else if (T?.d.t === 'rotate' || T?.d.t === 'persp' || S.guide) { const n = S.guide ? 3 : 6; for (let i = 1; i < n; i++) s += ln(w * i / n, 0, w * i / n, h) + ln(0, h * i / n, w, h * i / n); }
       else if (ui === 'select') T.d.s.forEach((p, i) => { if (i === T.sel) s += `<circle cx="${p.x * w}" cy="${p.y * h}" r="${(.04 + p.r / 100 * .42) * Math.max(w, h) * 1.25}" fill="none" stroke="#fff" stroke-width="${1.5 * k}" stroke-dasharray="${6 * k}"/>`; s += dot(p.x, p.y, i === T.sel, i + 1); });
-      else if (ui === 'center') s = dot(T.d.x, T.d.y, true); else if (ui === 'smart') (T.pts || []).forEach(p => s += `<circle cx="${p[0] * w}" cy="${p[1] * h}" r="${6 * k}" fill="${p[2] ? '#e8442f' : '#111'}" stroke="#fff" stroke-width="${2 * k}"/>`);
+      else if (ui === 'center') s = dot(T.d.x, T.d.y, true); else if (ui === 'smart' || ui === 'cut') (T.pts || []).forEach(p => s += `<circle cx="${p[0] * w}" cy="${p[1] * h}" r="${6 * k}" fill="${p[2] ? '#e8442f' : '#111'}" stroke="#fff" stroke-width="${2 * k}"/>`);
       if (T?.path?.length > 1 && (ui === 'heal' || ui === 'erase')) s += `<path d="M${T.path.map(p => p[0] * w + ' ' + p[1] * h).join('L')}" stroke="#e8442f" stroke-opacity=".5" stroke-width="${rad() * 2 * Math.max(w, h)}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
       if (T?.ring) s += `<circle cx="${T.ring[0] * w}" cy="${T.ring[1] * h}" r="${rad() * Math.max(w, h)}" fill="${T.path && ui !== 'brush' ? '#e8442f55' : 'none'}" stroke="#fff" stroke-width="${1.5 * k}"/>`; o.innerHTML = s;
     };
@@ -37,7 +37,7 @@ export function Stage() {
     const end = cancel => {
       if (!g) return; clearTimeout(g.hold); if (g.c) { S.cmp = false; bump(); kick(); } const T = S.tool; S.guide = false; if (insta() && !g.z && g.f && cur().fmt !== g.f && !cancel) record();
       if (T?.path) { const path = T.path, s = T.st, ui = TOOLS[T.d.t].ui; T.path = T.st = null; if (ui === 'brush') { if (cancel) upd({ s: T.d.s.filter(q => q !== s) }); else { s.p = path.slice(); bump(); } } else if (!cancel) ui === 'heal' ? healStroke(path) : eraseStroke(path); }
-      if (T && g.tap && !cancel && !g.moved && TOOLS[T.d.t].ui === 'smart') pickAt(g.x, g.y, T.minus); g = null; overlay();
+      if (T && g.tap && !cancel && !g.moved && ['smart', 'cut'].includes(TOOLS[T.d.t].ui)) pickAt(g.x, g.y, T.minus); g = null; overlay();
     };
     const down = e => {
       if (S.all || !cur() || e.button > 0 || S.busy) return; st.setPointerCapture(e.pointerId); ptr.set(e.pointerId, e);
@@ -49,7 +49,7 @@ export function Stage() {
       if (ui === 'crop') { const X = x * w, Y = y * h, l = d.x * w, t = d.y * h, r = l + d.w * w, b = t + d.h * h, m = px(28), ix = X > l - m && X < r + m, iy = Y > t - m && Y < b + m; g.h = { l: Math.abs(X - l) < m && iy, r: Math.abs(X - r) < m && iy, t: Math.abs(Y - t) < m && ix, b: Math.abs(Y - b) < m && ix }; if (g.h.l && g.h.r) g.h[X < (l + r) / 2 ? 'r' : 'l'] = false; if (g.h.t && g.h.b) g.h[Y < (t + b) / 2 ? 'b' : 't'] = false; g.move = !Object.values(g.h).some(Boolean); g.o = { ...d }; }
       else if (['heal', 'brush', 'erase'].includes(ui)) { T.path = [[x, y]]; T.ring = [x, y]; if (ui === 'brush') { const er = d.m === 3; T.st = { m: er ? 0 : d.m, v: er ? 0 : d.v / 100, r: rad(), p: T.path }; upd({ s: [...d.s, T.st] }); } else overlay(); }
       else if (ui === 'select') { const i = d.s.findIndex(p => Math.hypot((p.x - x) * w, (p.y - y) * h) < px(26)); if (i >= 0) { T.sel = g.i = i; bump(); } else if (d.s.length >= 8) toast('Eight points is the limit'); else if (inside) { T.sel = g.i = d.s.length; upd({ s: [...d.s, { x, y, r: 35, br: 25, ct: 0, sa: 0, st: 0 }] }); } overlay(); }
-      else if (ui === 'smart') g.tap = inside; else if (ui === 'swap') { if (inside) upd({ from: g.pick = colourAt(x, y) }); }
+      else if (ui === 'smart' || ui === 'cut') g.tap = inside; else if (ui === 'swap') { if (inside) upd({ from: g.pick = colourAt(x, y) }); }
       else if (ui === 'center') { if (inside) { upd({ x, y }); g.o = { x, y }; } } else if (ui === 'text') g.o = { x: d.x, y: d.y };
     };
     const move = e => {
@@ -68,7 +68,7 @@ export function Stage() {
     const ro = new ResizeObserver(() => { place(); overlay(); }); ro.observe(st); kick(); return () => { ro.disconnect(); st.replaceWith(st.cloneNode(true)); };
   }, []);
   useEffect(() => { view.overlay?.(); }); const T = S.tool, ui = T && TOOLS[T.d.t].ui, tip = S.picking ? 'Click the photo to pick a colour' : S.cmp ? 'Original' : S.hint;
-  return <main className={'stage' + (S.picking || ui === 'swap' || ui === 'smart' ? ' cross' : '')} ref={stage}>
+  return <main className={'stage' + (S.picking || ui === 'swap' || ui === 'smart' || ui === 'cut' ? ' cross' : '')} ref={stage}>
     <div ref={wrap} className="wrap" hidden={S.all || !S.ph.length}><canvas ref={cv} id="view" /><svg ref={ov} /></div>
     {S.ph.length > 0 && !S.all && <canvas ref={hist} className="hist" width="200" height="64" aria-hidden="true" />}
     {S.all && <Grid />}{!S.ph.length && S.ready && <Empty />}

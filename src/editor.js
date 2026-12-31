@@ -76,7 +76,7 @@ function frame() {
   for (const p of dirty) { dirty.delete(p); if (S.ph.includes(p)) drawThumb(p); if (performance.now() - t0 > 24) break; }
   if (lookJob && !lookJob(t0)) lookJob = null; if (dirty.size || lookJob) raf ||= requestAnimationFrame(frame);
 }
-export function refresh() { if (!S.tool) S.ph.forEach(p => dirty.add(p)); S.hint = S.tool && !S.all && ['center', 'text', 'smart', 'erase', 'heal', 'brush', 'select', 'swap', 'crop'].includes(TOOLS[S.tool.d.t].ui) ? TOOLS[S.tool.d.t].d : ''; bump(); kick(); }
+export function refresh() { if (!S.tool) S.ph.forEach(p => dirty.add(p)); S.hint = S.tool && !S.all && ['center', 'text', 'smart', 'cut', 'erase', 'heal', 'brush', 'select', 'swap', 'crop'].includes(TOOLS[S.tool.d.t].ui) ? S.tool.d.t === 'cut' ? 'Wrong part? Click the thing to keep' : TOOLS[S.tool.d.t].d : ''; bump(); kick(); }
 
 // look previews are the person's own photo, not stock swatches
 let lookTex = null; export function drawLooks(els) {
@@ -138,9 +138,9 @@ let fT; function flash() { upd({ show: 1 }); clearTimeout(fT); fT = setTimeout((
 export async function pickAt(x, y, minus) {
   const T = S.tool, p = cur(); T.pts = [...(T.pts || []), [x, y, minus ? 0 : 1]]; const before = T.pts, up = T.k ? p.ops.slice(0, p.ops.findIndex(o => o.k === T.k)) : p.ops;
   const ok = await aiRun(async () => { const c = await photoInput(p, up), r = await ask('pick', { ...pixels(c), points: T.pts, key: p.id + geoKey(up) }, onAi('pick')); if (stopAi) throw Error('stopped'); T.per = { ...T.per, [p.id]: { mask: keepAsset(mapCanvas(r, 1.6, c.width, c.height)) } }; });
-  if (!ok) T.pts = before.slice(0, -1); else if (S.tool === T) flash();
+  if (!ok) T.pts = before.slice(0, -1); else if (S.tool === T) T.d.t === 'smart' ? flash() : (bump(), kick());
 }
-export async function pickSubject() { const T = S.tool, p = cur(); T.pts = []; const up = T.k ? p.ops.slice(0, p.ops.findIndex(o => o.k === T.k)) : p.ops; if (await aiRun(async () => { T.per = { ...T.per, [p.id]: { mask: await mapFor(p, 'subject', up, '') } }; })) flash(); }
+export async function pickSubject() { const T = S.tool, p = cur(); T.pts = []; const up = T.k ? p.ops.slice(0, p.ops.findIndex(o => o.k === T.k)) : p.ops; if (await aiRun(async () => { T.per = { ...T.per, [p.id]: { mask: await mapFor(p, 'subject', up, '') } }; })) T.d.t === 'smart' ? flash() : (bump(), kick()); }
 export async function eraseStroke(path) {
   const T = S.tool, p = cur(), r = rad(), up = T.k ? p.ops.slice(0, p.ops.findIndex(o => o.k === T.k)) : p.ops;
   await aiRun(async () => {
